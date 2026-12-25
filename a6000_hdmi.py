@@ -99,6 +99,10 @@ def backup(backend, props):
         with open(os.path.join(out, 'info.txt'), 'w') as f:
             f.writelines('%s: %s\n' % p for p in props.items())
         step('Backup.bin', pull('/setting/Backup.bin'))
+        for n, mb in PARTS.items():
+            step('nflasha%d' % n, pull('/dev/nflasha%d' % n), mb and mb * MB)
+        step('nflasha', pull('/dev/nflasha'))
+        # Not needed to restore, and a failed read here can end the connection: keep these last
         try:
             for i, data in enumerate(backend.readBootloader(), 1):
                 step('boot%d' % i, lambda f, d=data: f.write(d))
@@ -106,9 +110,6 @@ def backup(backend, props):
             failed.append('bootloader')
             print('  FAILED bootloader: %s' % e, flush=True)
         step('bootrom', lambda f: backend.readMemory(0xffff0000, 0x6000, f), 0x6000)
-        for n, mb in PARTS.items():
-            step('nflasha%d' % n, pull('/dev/nflasha%d' % n), mb and mb * MB)
-        step('nflasha', pull('/dev/nflasha'))
     finally:
         if 'SUDO_UID' in os.environ:
             for p in [os.path.dirname(out), out] + glob.glob(os.path.join(out, '*')):
@@ -265,8 +266,15 @@ def connect(action):
                 result.append(action(backend, props))
         except Exception as e:      # work() handles every error after the first write itself
             print('Error, nothing written: %s' % e, flush=True)
-        backend.stop()              # not reached after SystemExit: the camera stays in updater mode
-    pmca_usb.updaterShellCommand(driverName='socket' if EMULATOR else 'libusb', complete=complete)
+        try:
+            backend.stop()          # not reached after SystemExit: the camera stays in updater mode
+        except Exception as e:
+            print('The camera no longer responds (%s). Switch it off; if it does not react, remove the battery.' % e)
+    try:
+        pmca_usb.updaterShellCommand(driverName='socket' if EMULATOR else 'libusb', complete=complete)
+    except Exception:
+        if not result:              # the work is done, only saying goodbye to the camera failed
+            raise
     return result == [True]
 
 
