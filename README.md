@@ -24,8 +24,9 @@ You need [Homebrew](https://brew.sh), Python 3.11 or newer, and about 1.5 GB of 
 
 ```bash
 brew install libusb python
-git clone --recursive https://github.com/4IngoJ/a6000-hdmi-liveview.git
+git clone https://github.com/4IngoJ/a6000-hdmi-liveview.git
 cd a6000-hdmi-liveview
+git submodule update --init
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
