@@ -1,0 +1,11 @@
+# never publish: backups contain Sony firmware and the serial number of your camera
+backup/
+nflasha*
+*.bin
+*.dmg
+*.dat
+*.img
+*.patched
+.venv/
+__pycache__/
+.DS_Store
