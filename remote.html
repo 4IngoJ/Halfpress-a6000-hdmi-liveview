@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>A6000 Remote</title>
+<style>
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body { margin: 0; height: 100vh; display: flex; background: #161616; color: #eee; font: 14px/1.4 system-ui, sans-serif }
+  main { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; background: #000 }
+  video { width: 100%; height: 100%; object-fit: contain }
+  #hint { position: absolute; max-width: 30em; padding: 1em; text-align: center; color: #bbb }
+  #rec { position: absolute; top: 12px; left: 12px; background: #c22; padding: 2px 10px; border-radius: 4px; font-weight: 600 }
+  aside { width: 290px; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px }
+  h1 { font-size: 16px; margin: 0; display: flex; justify-content: space-between }
+  h1 span { font-weight: 400; color: #aaa }
+  button, select { font: inherit; color: inherit; background: #2c2c2c; border: 1px solid #484848; border-radius: 6px; padding: 6px 10px }
+  button:hover:enabled { background: #3a3a3a }
+  button:disabled, select:disabled { opacity: .4 }
+  .row { display: flex; gap: 8px }
+  .row button { flex: 1; padding: 10px }
+  #shutter { background: #e8e8e8; color: #111; font-weight: 600; padding: 14px }
+  #shutter:hover:enabled { background: #fff }
+  #focus.locked { border-color: #4c4; color: #7e7 }
+  #focus.failed { border-color: #d44; color: #f77 }
+  .setting { display: flex; align-items: center; gap: 6px }
+  .setting label, .setting > span:first-child { flex: 1; color: #aaa }
+  .setting select { width: 150px }
+  .setting output { width: 70px; text-align: center }
+  .setting button { width: 34px; padding: 4px }
+  #message { background: #5a3a10; padding: 8px 10px; border-radius: 6px }
+  #files { margin: 0; padding: 0; list-style: none; color: #bbb }
+  small { color: #999; overflow-wrap: anywhere }
+</style>
+<main>
+  <video id="video" autoplay muted playsinline></video>
+  <div id="hint"></div>
+  <div id="rec" hidden>REC</div>
+</main>
+<aside>
+  <h1>A6000 <span id="status"></span></h1>
+  <div id="message" role="status" hidden></div>
+  <button id="shutter" title="Space">Take photo</button>
+  <div class="row">
+    <button id="focus" title="Hold to focus">Focus (hold)</button>
+    <button id="movie">Record movie</button>
+  </div>
+  <div id="settings"></div>
+  <div class="setting"><label for="source">Preview</label><select id="source"></select></div>
+  <ul id="files"></ul>
+  <small id="folder"></small>
+</aside>
+<script>
+const $ = id => document.getElementById(id)
+let state = {}, busy = false, failure = ''
+
+// ---- camera control
+async function api(path, body) {
+  const r = await fetch('/api/' + path, body && { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })
+  const data = await r.json()
+  if (!r.ok) throw new Error(data.error)
+  return data
+}
+async function act(path, body) {
+  busy = true; failure = ''; show()
+  try { state = await api(path, body) } catch (e) { failure = e.message }
+  busy = false; show()
+}
+async function refresh() {
+  if (!busy) try {
+    const s = await api('state')
+    if (!busy) { state = s; show() }
+  } catch { state = { message: 'The program a6000_remote.py is not running.' }; show() }
+  setTimeout(refresh, 500)
+}
+function show() {
+  const off = busy || !state.connected
+  $('status').textContent = !state.connected ? 'not connected' :
+    state.mode + (state.battery >= 0 ? ' · ' + state.battery + ' %' : '')
+  const text = failure || state.message || (state.waiting ? 'Transferring photo ...' : '')
+  $('message').hidden = !text; $('message').textContent = text
+  $('shutter').disabled = off || state.recording
+  $('movie').disabled = off
+  $('movie').textContent = state.recording ? 'Stop movie' : 'Record movie'
+  $('rec').hidden = !state.recording
+  $('focus').disabled = !state.connected
+  $('focus').className = [2, 6].includes(state.focus) ? 'locked' : [3, 7].includes(state.focus) ? 'failed' : ''
+  for (const s of state.settings || []) setting(s, off)
+  if (!state.connected) $('settings').replaceChildren()
+  $('files').replaceChildren(...(state.files || []).slice(0, 8).map(f => Object.assign(document.createElement('li'), { textContent: f })))
+  $('folder').textContent = state.folder ? 'Photos: ' + state.folder : ''
+}
+function setting(s, off) {
+  let row = $('p' + s.code)
+  if (!row) {
+    row = document.createElement('div'); row.id = 'p' + s.code; row.className = 'setting'; row.style.marginBottom = '6px'
+    const label = document.createElement(s.choices ? 'label' : 'span'); label.textContent = s.label
+    if (s.choices) {
+      const select = document.createElement('select'); select.id = 's' + s.code; label.htmlFor = select.id
+      select.onchange = () => { select.blur(); act('set', { code: s.code, value: +select.value }) }
+      row.append(label, select)
+    } else {
+      const step = (text, direction) => Object.assign(document.createElement('button'),
+        { textContent: text, ariaLabel: s.label + ' ' + text, onclick: () => act('step', { code: s.code, direction }) })
+      row.append(label, step('−', -1), document.createElement('output'), step('+', 1))
+    }
+    $('settings').append(row)
+  }
+  if (s.choices) {
+    const select = row.querySelector('select')
+    if (document.activeElement !== select || busy) {
+      const wanted = JSON.stringify(s.choices)
+      if (select.dataset.choices !== wanted) {
+        select.replaceChildren(...s.choices.map(([v, t]) => new Option(t, v))); select.dataset.choices = wanted
+      }
+      select.value = s.value
+    }
+    select.disabled = off || !s.enabled
+  } else {
+    row.querySelector('output').textContent = s.text
+    for (const b of row.querySelectorAll('button')) b.disabled = off
+  }
+}
+$('shutter').onclick = () => act('shutter', {})
+$('movie').onclick = () => act('movie', { on: !state.recording })
+$('focus').onpointerdown = e => { $('focus').setPointerCapture(e.pointerId); focusing = true; act('focus', { on: true }) }
+let focusing = false
+$('focus').onpointerup = $('focus').onpointercancel = () => { if (focusing) { focusing = false; act('focus', { on: false }) } }
+document.onkeydown = e => {
+  if (e.code !== 'Space' || e.repeat || ['BUTTON', 'SELECT'].includes(e.target.tagName)) return
+  e.preventDefault(); $('shutter').click()
+}
+
+// ---- HDMI preview: the capture card is an ordinary camera for the browser
+let stream
+const hint = text => { $('hint').textContent = text }
+async function devices() { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput') }
+async function preview() {
+  try {
+    let list = await devices()
+    if (list.length && !list[0].label) {          // names are only visible after the user agreed
+      (await navigator.mediaDevices.getUserMedia({ video: true })).getTracks().forEach(t => t.stop())
+      list = await devices()
+    }
+    const saved = localStorage.source
+    const pick = list.find(d => d.deviceId === saved) || list.find(d => /hdmi|capture|cam link|usb.?video|usb3/i.test(d.label))
+    $('source').replaceChildren(new Option('Choose ...', ''), ...list.map(d => new Option(d.label, d.deviceId)))
+    if (!pick) return hint('No HDMI capture card recognised. Connect it, or choose it under "Preview".')
+    $('source').value = pick.deviceId
+    await play(pick.deviceId)
+  } catch (e) { hint('No preview: ' + e.message + '. Allow the browser to use the camera and reload the page.') }
+}
+async function play(id) {
+  stream?.getTracks().forEach(t => t.stop())
+  stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 } } })
+  stream.getVideoTracks()[0].onended = () => { $('video').srcObject = null; hint('The capture card was disconnected.') }
+  $('video').srcObject = stream; hint('')
+}
+$('source').onchange = e => {
+  if (e.target.value) { localStorage.source = e.target.value; play(e.target.value).catch(x => hint('No preview: ' + x.message)) }
+}
+navigator.mediaDevices.ondevicechange = () => { if (!stream?.active) preview() }
+
+refresh(); preview()
+</script>
+</html>

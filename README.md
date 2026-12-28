@@ -81,6 +81,30 @@ sudo .venv/bin/python a6000_hdmi.py restore
 
 This needs your backup and a camera that still starts and connects by USB.
 
+## Remote control from the Mac
+
+`a6000_remote.py` shows the HDMI picture and controls the camera over USB, with both cables connected at the same time. It does not change the firmware.
+
+> Tested only against a simulated camera so far, not yet on a real one.
+
+1. Do the [setup](#setup-macos) above. You also need an HDMI capture card.
+2. On the camera, set **MENU → Setup → USB Connection** to **PC Remote**. Set it back to **Mass Storage** before you use `a6000_hdmi.py`.
+3. Connect HDMI (through the capture card) and USB, then run:
+
+   ```bash
+   sudo .venv/bin/python a6000_remote.py
+   ```
+
+4. The page opens in your browser. Allow it to use the camera; this is how it shows the capture card.
+
+You can take photos (button or space bar), hold the focus, record movies, and change shutter speed, aperture, ISO, exposure compensation, quality, image size, aspect ratio, focus mode, drive mode, white balance and metering. The exposure mode (P/A/S/M) stays on the camera's dial.
+
+- **Photos are saved on the Mac**, in full resolution, including RAW: `Pictures/A6000`, or `--folder DIR`. In PC Remote mode the A6000 sends photos to the computer, and it offers no setting for the memory card.
+- **Movies are recorded on the memory card** and are not copied to the Mac.
+- The A6000 has no live picture over USB. Without a capture card the controls still work, but there is no preview.
+- While the program runs, macOS cannot use the camera for anything else. It may stop the system's photo import service (`ptpcamerad`), which macOS starts again by itself.
+- The page is only reachable from your own computer.
+
 ## How it works
 
 The tool writes one 512-byte sector, in which two bytes differ. Before that it checks model, version and a checksum of the firmware, and compares the whole 100 MB partition with your backup. Afterwards it reads the partition back. If anything differs, it writes the original sector again.
@@ -91,12 +115,14 @@ Run the tests without a camera:
 
 ```bash
 python3 test_a6000_hdmi.py
+python3 test_a6000_remote.py
 ```
 
 ## Credits
 
 - [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) by ma1co provides the USB access and the updater shell. It is included as a submodule.
 - [fwtool.py](https://github.com/ma1co/fwtool.py) by ma1co was used to unpack the firmware.
+- [libgphoto2](https://github.com/gphoto/libgphoto2) documents Sony's USB remote protocol, which `a6000_remote.py` uses.
 - [a6k-emulator](https://github.com/Kagander/a6k-emulator) made it possible to test everything before touching a real camera.
 
 The code in this repository is under the [MIT License](LICENSE).
