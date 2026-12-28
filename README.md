@@ -106,6 +106,25 @@ You can take photos (button or space bar), hold the focus, record movies, and ch
 - While the program runs, macOS cannot use the camera for anything else. It may stop the system's photo import service (`ptpcamerad`), which macOS starts again by itself.
 - The page is only reachable from your own computer.
 
+## Mac app
+
+The same remote control as an app, with a menu bar icon and a picture for a teleprompter tablet. It needs macOS 15 or newer, the [setup](#setup-macos) above and Xcode. Build and start it:
+
+```bash
+macapp/build.sh && open macapp/build/A6000.app
+```
+
+Allow camera access when macOS asks; that is the capture card. The app starts `a6000_remote.py` itself and stops it when you quit, so do not run the script at the same time. Closing the window leaves the menu bar icon, where you find the preview, exposure settings, photo, focus, movie and the tablet switch.
+
+### Tablet under the teleprompter glass
+
+1. Install adb: `brew install android-platform-tools`.
+2. On the tablet, turn on [USB debugging](https://developer.android.com/studio/debug/dev-options), connect it by USB and tap **Allow**.
+3. In the app, switch **Teleprompter tablet** on. The picture opens in the tablet's browser; tap it for full screen.
+4. Use **Mirror** and **Rotate** until the reflection in the glass is the right way round. The app remembers both.
+
+The picture travels over the USB cable only. The app's picture server listens on `127.0.0.1`, and `adb reverse` lets the tablet reach it.
+
 ## How it works
 
 The tool writes one 512-byte sector, in which two bytes differ. Before that it checks model, version and a checksum of the firmware, and compares the whole 100 MB partition with your backup. Afterwards it reads the partition back. If anything differs, it writes the original sector again.

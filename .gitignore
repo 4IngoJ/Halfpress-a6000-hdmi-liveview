@@ -9,3 +9,4 @@ nflasha*
 .venv/
 __pycache__/
 .DS_Store
+macapp/build/

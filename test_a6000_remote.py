@@ -245,6 +245,7 @@ def test():
             except urllib.error.HTTPError as e:
                 return e.code, e.read()
         kind = 'application/json'
+        assert http('/?menu')[0] == 200
         assert http('/')[0] == 200 and json.loads(http('/api/state')[1])['connected']
         assert http('/api/focus', b'{"on": true}', Content_Type=kind)[0] == 200 and cam.buttons[a.HALF_PRESS]
         assert http('/api/set', b'{"code": 53777, "value": 2}', Content_Type=kind)[0] == 409
@@ -259,11 +260,12 @@ def test():
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['serve']:
+    if sys.argv[1:2] == ['serve']:                  # optional second argument: the port
+        port = int(sys.argv[2]) if sys.argv[2:] else 6321
         simulated = session(tempfile.mkdtemp(), FakeUsb())
         threading.Thread(target=simulated.loop, daemon=True).start()
-        print('http://127.0.0.1:6321/', flush=True)
-        a.server(simulated, 6321).serve_forever()
+        print('http://127.0.0.1:%d/' % port, flush=True)
+        a.server(simulated, port).serve_forever()
     with contextlib.redirect_stdout(io.StringIO()) as output:
         test()
     print(output.getvalue().splitlines()[-1])

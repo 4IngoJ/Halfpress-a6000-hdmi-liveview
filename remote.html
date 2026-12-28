@@ -4,55 +4,116 @@
 <meta name="viewport" content="width=device-width">
 <title>A6000 Remote</title>
 <style>
+  :root { --ink: #070708; --card: #0d0d0f; --line: #ffffff17; --raise: #ffffff0f; --text: #f4f4f5; --quiet: #94949c;
+          --teal: #5ee6d0; --rec: #ff453a; --warn: #ffb340; --serif: ui-serif, "New York", Georgia, serif; color-scheme: dark }
   * { box-sizing: border-box }
   [hidden] { display: none !important }
-  body { margin: 0; height: 100vh; display: flex; background: #161616; color: #eee; font: 14px/1.4 system-ui, sans-serif }
-  main { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; background: #000 }
-  video { width: 100%; height: 100%; object-fit: contain }
-  #hint { position: absolute; max-width: 30em; padding: 1em; text-align: center; color: #bbb }
-  #rec { position: absolute; top: 12px; left: 12px; background: #c22; padding: 2px 10px; border-radius: 4px; font-weight: 600 }
-  aside { width: 290px; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px }
-  h1 { font-size: 16px; margin: 0; display: flex; justify-content: space-between }
-  h1 span { font-weight: 400; color: #aaa }
-  button, select { font: inherit; color: inherit; background: #2c2c2c; border: 1px solid #484848; border-radius: 6px; padding: 6px 10px }
-  button:hover:enabled { background: #3a3a3a }
-  button:disabled, select:disabled { opacity: .4 }
-  .row { display: flex; gap: 8px }
-  .row button { flex: 1; padding: 10px }
-  #shutter { background: #e8e8e8; color: #111; font-weight: 600; padding: 14px }
-  #shutter:hover:enabled { background: #fff }
-  #focus.locked { border-color: #4c4; color: #7e7 }
-  #focus.failed { border-color: #d44; color: #f77 }
-  .setting { display: flex; align-items: center; gap: 6px }
-  .setting label, .setting > span:first-child { flex: 1; color: #aaa }
-  .setting select { width: 150px }
-  .setting output { width: 70px; text-align: center }
-  .setting button { width: 34px; padding: 4px }
-  #message { background: #5a3a10; padding: 8px 10px; border-radius: 6px }
-  #files { margin: 0; padding: 0; list-style: none; color: #bbb }
-  small { color: #999; overflow-wrap: anywhere }
+  body { margin: 0; height: 100vh; display: flex; gap: 12px; padding: 12px; background: var(--ink); color: var(--text);
+         font: 13px/1.4 -apple-system, system-ui, sans-serif; user-select: none; -webkit-user-select: none }
+  h2 { font-size: 13px; font-weight: 600; margin: 0 }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex;
+          flex-direction: column; gap: 10px; flex-shrink: 0 }
+
+  main { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center;
+         background: #000; border: 1px solid var(--line); border-radius: 14px; overflow: hidden }
+  video, #frame { width: 100%; height: 100%; object-fit: contain }
+  #hint { position: absolute; max-width: 24em; padding: 1em; text-align: center; color: var(--quiet); font: 17px/1.45 var(--serif) }
+  #rec { position: absolute; top: 12px; left: 12px; background: var(--rec); color: #fff; padding: 3px 12px; border-radius: 99px; font-weight: 600 }
+
+  aside { width: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; scrollbar-width: none }
+  header { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 4px }
+  h1 { font: 500 22px var(--serif); margin: 0 }
+  #status { color: var(--quiet) }
+  #status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 99px; margin-right: 6px; background: #55555c }
+  #status.on::before { background: var(--teal); box-shadow: 0 0 8px var(--teal) }
+  #message { border: 1px solid #ffb3404d; background: #ffb34014; color: var(--warn); padding: 9px 12px; border-radius: 12px }
+
+  button, select { font: inherit; color: inherit; background: var(--raise); border: 1px solid var(--line); border-radius: 99px; padding: 7px 12px }
+  button:hover:enabled { background: #ffffff1f }
+  button:disabled, select:disabled { opacity: .38 }
+  :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px }
+  button[aria-pressed="true"] { border-color: var(--teal); color: var(--teal) }
+  .row { display: flex; gap: 8px; flex-shrink: 0 }
+  .row > button { flex: 1; padding: 10px }
+  button.primary { background: #f4f4f5; color: #0a0a0b; border-color: transparent; font-weight: 600 }
+  button.primary:hover:enabled { background: #fff }
+  #shutter { padding: 13px; font-size: 14px; flex-shrink: 0 }
+  #focus.locked { border-color: var(--teal); color: var(--teal) }
+  #focus.failed { border-color: var(--rec); color: var(--rec) }
+  #movie.recording { background: var(--rec); border-color: transparent; color: #fff; font-weight: 600 }
+
+  #exposure { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; border-color: #5ee6d066;
+              box-shadow: 0 0 18px #5ee6d01f, inset 0 0 26px #5ee6d012 }
+  .dial { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
+  .dial output { font: 500 28px/1.15 var(--serif); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap }
+  .dial span { color: var(--quiet) }
+  .dial div { display: flex; gap: 6px; margin-top: 4px }
+  .dial button { flex: 1; padding: 3px; font-size: 15px }
+
+  .setting { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+  .setting label { color: var(--quiet) }
+  .setting select { width: 170px; border-radius: 9px; padding: 5px 8px }
+  #tabletStatus { color: var(--quiet) }
+  #files { margin: 0; padding: 0; list-style: none; color: var(--quiet) }
+  small { color: var(--quiet); overflow-wrap: anywhere }
+
+  /* narrow window: controls below the picture */
+  @media (max-width: 700px) { body { flex-direction: column; height: auto } main { aspect-ratio: 16 / 9; flex: none } aside { width: auto } }
+
+  /* menu bar popover */
+  body.menu { flex-direction: column; gap: 10px; height: 100vh; overflow-y: auto }
+  body.menu main { flex: none; aspect-ratio: 16 / 9 }
+  body.menu #hint { font-size: 14px }
+  body.menu aside { width: auto; flex: none; overflow: visible }
+  body.menu .menu-hide, body.menu header h1 { display: none }
+  body.menu .card { padding: 12px }
+  body.menu .dial output { font-size: 22px }
 </style>
-<main>
+<main aria-label="Live picture">
   <video id="video" autoplay muted playsinline></video>
+  <img id="frame" alt="Live picture from the camera" hidden>
   <div id="hint"></div>
   <div id="rec" hidden>REC</div>
 </main>
 <aside>
-  <h1>A6000 <span id="status"></span></h1>
+  <header><h1>A6000</h1><span id="status" role="status">Not connected</span></header>
   <div id="message" role="status" hidden></div>
-  <button id="shutter" title="Space">Take photo</button>
+
+  <section class="card" id="exposure" aria-label="Exposure"></section>
+
+  <button id="shutter" class="primary" title="Space">Take photo</button>
   <div class="row">
     <button id="focus" title="Hold to focus">Focus (hold)</button>
     <button id="movie">Record movie</button>
   </div>
-  <div id="settings"></div>
-  <div class="setting"><label for="source">Preview</label><select id="source"></select></div>
-  <ul id="files"></ul>
-  <small id="folder"></small>
+
+  <section class="card" id="tablet" hidden>
+    <div class="setting"><h2>Teleprompter tablet</h2><button id="tabletOn" aria-pressed="false">Off</button></div>
+    <span id="tabletStatus" role="status"></span>
+    <div class="row">
+      <button id="mirrorH" aria-pressed="false">Mirror ↔</button>
+      <button id="mirrorV" aria-pressed="false">Mirror ↕</button>
+      <button id="rotate">Rotate 0°</button>
+    </div>
+  </section>
+
+  <section class="card menu-hide" id="picture" hidden><h2>Picture</h2></section>
+  <section class="card menu-hide" id="drive" hidden><h2>Focus and drive</h2></section>
+
+  <div class="row" id="menuActions" hidden><button id="open">Open full app</button><button id="quit">Quit</button></div>
+
+  <section class="card menu-hide">
+    <div class="setting" id="sourceRow"><label for="source">Preview</label><select id="source"></select></div>
+    <ul id="files"></ul>
+    <small id="folder"></small>
+  </section>
 </aside>
 <script>
 const $ = id => document.getElementById(id)
+const app = window.APP          // set by the Mac app; absent in an ordinary browser
+const menu = new URLSearchParams(location.search).has('menu')
 let state = {}, busy = false, failure = ''
+if (menu) { document.body.classList.add('menu'); $('menuActions').hidden = false }
 
 // ---- camera control
 async function api(path, body) {
@@ -70,70 +131,116 @@ async function refresh() {
   if (!busy) try {
     const s = await api('state')
     if (!busy) { state = s; show() }
-  } catch { state = { message: 'The program a6000_remote.py is not running.' }; show() }
+  } catch { state = { message: app ? 'The camera program stopped. Quit the app and open it again.' : 'The program a6000_remote.py is not running.' }; show() }
   setTimeout(refresh, 500)
 }
+
+const DIALS = [[0xd20d, 'Shutter'], [0x5007, 'Aperture'], [0xd21e, 'ISO'], [0x5010, 'Exposure comp.']]
+const DRIVE = [0x500a, 0x5013]
+for (const [code, label] of DIALS) {
+  const dial = document.createElement('div'); dial.className = 'dial'; dial.id = 'p' + code
+  const name = Object.assign(document.createElement('span'), { textContent: label })
+  const value = Object.assign(document.createElement('output'), { textContent: '–' })
+  const buttons = document.createElement('div')
+  buttons.append(...[['−', -1, 'down'], ['+', 1, 'up']].map(([text, direction, word]) => Object.assign(document.createElement('button'),
+    { textContent: text, ariaLabel: label + ' ' + word, disabled: true, onclick: () => act('step', { code, direction }) })))
+  dial.append(name, value, buttons)
+  $('exposure').append(dial)
+}
+
 function show() {
   const off = busy || !state.connected
-  $('status').textContent = !state.connected ? 'not connected' :
-    state.mode + (state.battery >= 0 ? ' · ' + state.battery + ' %' : '')
+  $('status').textContent = !state.connected ? 'Not connected' :
+    state.mode + (state.battery >= 0 ? ', ' + state.battery + ' % battery' : '')
+  $('status').className = state.connected ? 'on' : ''
   const text = failure || state.message || (state.waiting ? 'Transferring photo ...' : '')
   $('message').hidden = !text; $('message').textContent = text
   $('shutter').disabled = off || state.recording
   $('movie').disabled = off
   $('movie').textContent = state.recording ? 'Stop movie' : 'Record movie'
+  $('movie').classList.toggle('recording', !!state.recording)
   $('rec').hidden = !state.recording
   $('focus').disabled = !state.connected
   $('focus').className = [2, 6].includes(state.focus) ? 'locked' : [3, 7].includes(state.focus) ? 'failed' : ''
-  for (const s of state.settings || []) setting(s, off)
-  if (!state.connected) $('settings').replaceChildren()
-  $('files').replaceChildren(...(state.files || []).slice(0, 8).map(f => Object.assign(document.createElement('li'), { textContent: f })))
-  $('folder').textContent = state.folder ? 'Photos: ' + state.folder : ''
+  for (const s of state.settings || []) s.choices ? choice(s, off) : dial(s, off)
+  if (!state.connected) {
+    for (const d of $('exposure').children) {
+      d.querySelector('output').textContent = '–'
+      for (const b of d.querySelectorAll('button')) b.disabled = true
+    }
+    for (const row of document.querySelectorAll('.choice')) row.remove()
+  }
+  for (const id of ['picture', 'drive']) $(id).hidden = !$(id).querySelector('.choice')
+  $('files').replaceChildren(...(state.files || []).slice(0, 6).map(f => Object.assign(document.createElement('li'), { textContent: f })))
+  $('folder').textContent = state.folder ? 'Photos are saved to ' + state.folder : ''
 }
-function setting(s, off) {
+function dial(s, off) {
+  const d = $('p' + s.code)
+  if (!d) return
+  d.querySelector('output').textContent = s.text
+  for (const b of d.querySelectorAll('button')) b.disabled = off || !s.enabled
+}
+function choice(s, off) {
   let row = $('p' + s.code)
   if (!row) {
-    row = document.createElement('div'); row.id = 'p' + s.code; row.className = 'setting'; row.style.marginBottom = '6px'
-    const label = document.createElement(s.choices ? 'label' : 'span'); label.textContent = s.label
-    if (s.choices) {
-      const select = document.createElement('select'); select.id = 's' + s.code; label.htmlFor = select.id
-      select.onchange = () => { select.blur(); act('set', { code: s.code, value: +select.value }) }
-      row.append(label, select)
-    } else {
-      const step = (text, direction) => Object.assign(document.createElement('button'),
-        { textContent: text, ariaLabel: s.label + ' ' + text, onclick: () => act('step', { code: s.code, direction }) })
-      row.append(label, step('−', -1), document.createElement('output'), step('+', 1))
-    }
-    $('settings').append(row)
+    row = document.createElement('div'); row.id = 'p' + s.code; row.className = 'setting choice'
+    const select = document.createElement('select'); select.id = 's' + s.code
+    const label = Object.assign(document.createElement('label'), { textContent: s.label, htmlFor: select.id })
+    select.onchange = () => { select.blur(); act('set', { code: s.code, value: +select.value }) }
+    row.append(label, select)
+    $(DRIVE.includes(s.code) ? 'drive' : 'picture').append(row)
   }
-  if (s.choices) {
-    const select = row.querySelector('select')
-    if (document.activeElement !== select || busy) {
-      const wanted = JSON.stringify(s.choices)
-      if (select.dataset.choices !== wanted) {
-        select.replaceChildren(...s.choices.map(([v, t]) => new Option(t, v))); select.dataset.choices = wanted
-      }
-      select.value = s.value
+  const select = row.querySelector('select')
+  if (document.activeElement !== select || busy) {
+    const wanted = JSON.stringify(s.choices)
+    if (select.dataset.choices !== wanted) {
+      select.replaceChildren(...s.choices.map(([v, t]) => new Option(t, v))); select.dataset.choices = wanted
     }
-    select.disabled = off || !s.enabled
-  } else {
-    row.querySelector('output').textContent = s.text
-    for (const b of row.querySelectorAll('button')) b.disabled = off || !s.enabled
+    select.value = s.value
   }
+  select.disabled = off || !s.enabled
 }
 $('shutter').onclick = () => act('shutter', {})
 $('movie').onclick = () => act('movie', { on: !state.recording })
-$('focus').onpointerdown = e => { $('focus').setPointerCapture(e.pointerId); focusing = true; act('focus', { on: true }) }
 let focusing = false
-$('focus').onpointerup = $('focus').onpointercancel = () => { if (focusing) { focusing = false; act('focus', { on: false }) } }
+const focus = on => { if (focusing !== on && state.connected) { focusing = on; act('focus', { on }) } }
+$('focus').onpointerdown = e => { $('focus').setPointerCapture(e.pointerId); focus(true) }
+$('focus').onpointerup = $('focus').onpointercancel = () => focus(false)
+$('focus').onkeydown = e => { if (['Space', 'Enter'].includes(e.code) && !e.repeat) { e.preventDefault(); focus(true) } }
+$('focus').onkeyup = $('focus').onblur = () => focus(false)
 document.onkeydown = e => {
   if (e.code !== 'Space' || e.repeat || ['BUTTON', 'SELECT'].includes(e.target.tagName)) return
   e.preventDefault(); $('shutter').click()
 }
 
-// ---- HDMI preview: the capture card is an ordinary camera for the browser
+// ---- preview
 let stream
 const hint = text => { $('hint').textContent = text }
+const sleep = ms => new Promise(done => setTimeout(done, ms))
+
+// In the Mac app the pictures come from the app, which also feeds the tablet
+async function frames() {
+  $('video').hidden = true; $('sourceRow').hidden = true
+  const img = $('frame')
+  for (let seen = 0; ;) {
+    if (document.hidden) { await sleep(300); continue }
+    try {
+      const r = await fetch(`http://127.0.0.1:${app.frames}/frame/mac?after=${seen}`)
+      if (r.status === 200) {
+        seen = +r.headers.get('X-Seq')
+        const old = img.src
+        img.src = URL.createObjectURL(await r.blob())
+        await img.decode()
+        URL.revokeObjectURL(old)
+        img.hidden = false; hint('')
+      } else {
+        img.hidden = true; hint(await r.text()); await sleep(700)
+      }
+    } catch { img.hidden = true; hint('No preview from the app.'); await sleep(1000) }
+  }
+}
+
+// In a browser the capture card is an ordinary camera
 async function devices() { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput') }
 async function preview() {
   try {
@@ -156,11 +263,30 @@ async function play(id) {
   stream.getVideoTracks()[0].onended = () => { $('video').srcObject = null; hint('The capture card was disconnected.') }
   $('video').srcObject = stream; hint('')
 }
-$('source').onchange = e => {
-  if (e.target.value) { localStorage.source = e.target.value; play(e.target.value).catch(x => hint('No preview: ' + x.message)) }
-}
-navigator.mediaDevices.ondevicechange = () => { if (!stream?.active) preview() }
 
-refresh(); preview()
+// ---- Mac app only: tablet display and menu buttons
+const tell = message => window.webkit.messageHandlers.app.postMessage(message)
+window.appState = s => {
+  $('tabletOn').textContent = s.on ? 'On' : 'Off'
+  $('tabletOn').setAttribute('aria-pressed', s.on)
+  $('tabletStatus').textContent = s.status + (s.lag ? ` ${s.lag} ms behind the capture card.` : '')
+  $('mirrorH').setAttribute('aria-pressed', s.mirrorH)
+  $('mirrorV').setAttribute('aria-pressed', s.mirrorV)
+  $('rotate').textContent = `Rotate ${s.turns * 90}°`
+}
+if (app) {
+  $('tablet').hidden = false
+  $('tabletOn').onclick = () => tell('tablet')
+  for (const id of ['mirrorH', 'mirrorV', 'rotate', 'open', 'quit']) $(id).onclick = () => tell(id)
+  tell('hello')
+  frames()
+} else {
+  $('source').onchange = e => {
+    if (e.target.value) { localStorage.source = e.target.value; play(e.target.value).catch(x => hint('No preview: ' + x.message)) }
+  }
+  navigator.mediaDevices.ondevicechange = () => { if (!stream?.active) preview() }
+  preview()
+}
+refresh()
 </script>
 </html>

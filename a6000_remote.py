@@ -471,7 +471,7 @@ def server(session, port):
         def do_GET(self):
             if not self.local():
                 return
-            if self.path == '/':
+            if self.path.partition('?')[0] == '/':
                 with open(os.path.join(ROOT, 'remote.html'), 'rb') as f:
                     self.answer(200, f.read(), 'text/html; charset=utf-8')
             elif self.path == '/api/state':
@@ -509,6 +509,7 @@ def main():
     parser.add_argument('--folder', help='where photos are saved (default: Pictures/A6000)')
     parser.add_argument('--port', type=int, default=6321)
     parser.add_argument('--no-browser', action='store_true', help='do not open the page')
+    parser.add_argument('--exit-with-stdin', action='store_true', help=argparse.SUPPRESS)    # for the Mac app
     args = parser.parse_args()
     if sys.platform == 'darwin' and os.geteuid() == 0:
         sys.exit('Please run without sudo. Otherwise the photos would belong to the administrator.')
@@ -528,6 +529,8 @@ def main():
     print('Photos are saved to %s\nOpen %s in Chrome or Safari. Stop with Ctrl-C.' % (folder, url), flush=True)
     if not args.no_browser and sys.platform == 'darwin':
         subprocess.run(['open', url])
+    if args.exit_with_stdin:                        # the app is gone, however it ended: release the camera
+        threading.Thread(target=lambda: (sys.stdin.buffer.read(), web.shutdown()), daemon=True).start()
     try:
         web.serve_forever()
     except KeyboardInterrupt:
