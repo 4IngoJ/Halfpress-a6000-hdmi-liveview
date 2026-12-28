@@ -2,7 +2,7 @@
 
 All addresses are for the ILCE-6000 with firmware 3.21. Last updated on 28 December 2026.
 
-**Status: `a6000_crop.py` installs and removes the formats in an emulator that runs the real firmware. On a real camera, only `check` has worked so far; the first `install` stopped before the menu patch (see "Blockers").**
+**Status: the menu patch has no effect on a real camera.** `a6000_crop.py install` ran on our A6000 on 28 December 2026 and verified everything, but the menu still shows only 3:2 and 16:9, even after a minute without a battery. The reason is the first item under "Blockers". The way forward is three shapes under 16:9, see "Next attempt".
 
 ## Start here next time
 
@@ -22,6 +22,19 @@ Three changes are needed, and the tool makes all three:
 3. Both copies of the settings file get the same change.
 
 Open work: try it on a real camera and check the open questions at the end of this page.
+
+## Next attempt: three shapes under 16:9
+
+The original menu offers L, M and S for 16:9. Each size has its own settings, so each can have its own shape. This needs 24 settings and no firmware change:
+
+| Menu | Photo | Size |
+| --- | --- | --- |
+| 3:2, L / M / S | 3:2 | unchanged |
+| 16:9, L | 65:24 | 6000 x 2208 |
+| 16:9, M | 2.39:1 | 6000 x 2512 |
+| 16:9, S | 16:9 | 6000 x 3376 |
+
+In the emulator, with the original menu, all three photos were saved in these sizes and RAW kept the full picture. The menu still says 20M, 10M and 5.1M. It has not been tried on a camera, and `a6000_crop.py` does not support this layout yet. The memory image also holds the original sizes, at `0x8220fd20` and `0x8a0e38e0`. Whether the camera replaces both from the settings file at startup is not known. If it does not, 16:9 photos should keep their normal shape.
 
 ## The tool
 
@@ -91,6 +104,7 @@ Sizes and targets are empty for 1:1, 17:9 and 4:3. The script scales the 3:2 tar
 
 ## Blockers we ran into
 
+- **The camera never runs the patched menu code.** A normal start loads a memory image from `nflasha5`. It does not contain the patched code, but it does contain its result: the object `cmnViewSettingNodeRootStlImageAspectRatio` (address `0x88eac800`) already points to the list `Type01` with 2 entries. The entries for 4:3 and 1:1 exist there, but have no parent and status 0. The emulator starts without this image, builds the list itself and shows four entries. **A patch to code that only runs during startup must therefore be checked against the objects in the image, not only against the code.**
 - **The menu patch alone is not safe to use.** The new entries then select a size of 0 x 0. The camera counts the shot, shows no error and saves nothing.
 - **Sizes alone are not enough.** Without JPEG target sizes the photo is lost in the same silent way. `av-cam` logs `MainJpegTargetSize == 0` and `SDF_INTRA_ERR_PARAM` and repeats the encoder call.
 - **Changing only `BACKUP.BIN` has no effect.** The camera still reads the old values, although the checksum is right. With both copies changed it reads the new ones. The reason is not known. The camera's own write command always updates both.
