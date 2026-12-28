@@ -31,9 +31,8 @@ DEV, SIZE = '/dev/nflasha15', 100 * MB
 # The part of nflasha15 that Sony's 3.21 updater writes. The rest differs from camera to camera.
 FW_SIZE = 84042977
 FW_SHA256 = 'e3530a89b8bd24813ab790ec33a429f06e22b4d3b0c5d140fbffbfcd115871f4'
-PATCH = {0x22b720c: (0x73, 0x0e), 0x22b720d: (0xb9, 0xe0)}      # offset: (original, patched)
-SECTOR = 0x22b720c // 512
-START, END = SECTOR * 512, SECTOR * 512 + 512
+PATCH = {0x22b720c: (0x73, 0x0e), 0x22b720d: (0xb9, 0xe0)}      # offset: (original, patched), all in one sector
+MENU = {0x3274543: (0x23, 0x00), 0x3274544: (0xb9, 0xbf)}       # the patch of a6000_crop.py, may be there too
 TMP = '/tmp_updater/a6k_sector'                                 # RAM, the only writable place in updater mode
 MARK = 'A6K_END'
 
@@ -125,31 +124,37 @@ def backup(backend, props):
 
 # ---------------------------------------------------------------- patch
 
-def patched(orig):
+def patched(orig, patch):
     new = bytearray(orig)
-    for offset, (old, value) in PATCH.items():
+    for offset, (old, value) in patch.items():
         if new[offset] != old:
             raise ValueError('unexpected byte at %#x' % offset)
         new[offset] = value
     return bytes(new)
 
 
+def find_backup():
+    found = [p for p in glob.glob(os.path.join(ROOT, 'backup', '*')) if os.path.exists(p + '/nflasha15')]
+    if len(found) != 1:
+        raise ValueError('Found %d backups in ./backup. Run "backup" first or choose one with --backup DIR.' % len(found))
+    return found[0]
+
+
+def sums(path):
+    with open(os.path.join(path, 'SHA256SUMS')) as f:
+        return {name: digest for digest, name in (line.split() for line in f)}
+
+
 def load(path=None):
-    """-> (original, patched) image, only for an undamaged backup of an unpatched 3.21."""
-    if not path:
-        found = [p for p in glob.glob(os.path.join(ROOT, 'backup', '*')) if os.path.exists(p + '/nflasha15')]
-        if len(found) != 1:
-            raise ValueError('Found %d backups in ./backup. Run "backup" first or choose one with --backup DIR.' % len(found))
-        path = found[0]
+    """-> original image, only from an undamaged backup of an unpatched 3.21."""
+    path = path or find_backup()
     with open(os.path.join(path, 'nflasha15'), 'rb') as f:
         orig = f.read()
-    with open(os.path.join(path, 'SHA256SUMS')) as f:
-        sums = {name: digest for digest, name in (line.split() for line in f)}
-    if len(orig) != SIZE or hashlib.sha256(orig).hexdigest() != sums.get('nflasha15'):
+    if len(orig) != SIZE or hashlib.sha256(orig).hexdigest() != sums(path).get('nflasha15'):
         raise ValueError('The backup of nflasha15 is damaged.')
     if hashlib.sha256(orig[:FW_SIZE]).hexdigest() != FW_SHA256:
         raise ValueError('The backup is not an unmodified firmware %s. Nothing will be written.' % FIRMWARE)
-    return orig, patched(orig)
+    return orig
 
 
 def shell(backend, command):
@@ -193,23 +198,28 @@ def read_all(backend):
     return f.getvalue()
 
 
-def write_sector(backend, image):
-    data, f = image[START:END], io.BytesIO()
+def write_sector(backend, image, sector):
+    data, f = image[sector * 512:sector * 512 + 512], io.BytesIO()
     backend.writeFile(TMP, io.BytesIO(data))
     backend.readFile(TMP, f)
     if f.getvalue() != data:
         raise IOError('transfer error, nothing written')
-    shell(backend, 'dd if=%s of=%s bs=512 seek=%d count=1 && sync' % (TMP, DEV, SECTOR))
+    shell(backend, 'dd if=%s of=%s bs=512 seek=%d count=1 && sync' % (TMP, DEV, sector))
 
 
-def work(backend, mode, orig, new):
+def work(backend, mode, orig, patch=PATCH, other=MENU):
+    """Install, remove or check one patch. The other one stays as it is."""
     print('Reading the camera (100 MB) ...', flush=True)
     now = read_all(backend)
+    if all(now[offset] == value for offset, (_, value) in other.items()):
+        orig = patched(orig, other)
+    new, sector = patched(orig, patch), min(patch) // 512
+    start, end = sector * 512, sector * 512 + 512
     state = 'original' if now == orig else 'patched' if now == new else 'unknown'
     print('State: ' + state, flush=True)
     if mode == 'check':
         return state != 'unknown'
-    if state == 'unknown' and (mode != 'restore' or now[:START] != orig[:START] or now[END:] != orig[END:]):
+    if state == 'unknown' and (mode != 'restore' or now[:start] != orig[:start] or now[end:] != orig[end:]):
         # Only exception: "restore" may repair our own sector if everything else is intact
         print('STOPPED: the camera does not match the backup. Nothing written.')
         return False
@@ -221,7 +231,7 @@ def work(backend, mode, orig, new):
     for label, image in ((mode, want), ('undo', orig)):
         print('Writing 1 sector (%s). DO NOT TURN OFF THE CAMERA ...' % label, flush=True)
         try:
-            write_sector(backend, image)
+            write_sector(backend, image, sector)
             if read_all(backend) == image:
                 print('VERIFIED: all 100 MB match (%s).' % label, flush=True)
                 return image is want
@@ -278,6 +288,13 @@ def connect(action):
     return result == [True]
 
 
+def confirm(mode):
+    print('This changes the firmware of your camera. If it goes wrong, the camera may not start again.\n'
+          'Battery full? USB cable firmly connected? HDMI unplugged?')
+    if input('Type "%s" to continue: ' % mode).strip() != mode:
+        sys.exit('Cancelled, nothing written.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('mode', choices=('backup', 'check', 'patch', 'restore'))
@@ -287,17 +304,14 @@ def main():
         action = backup
     else:
         try:
-            orig, new = load(args.backup)
+            orig = load(args.backup)
         except (OSError, ValueError) as e:
             sys.exit(str(e))
         if args.mode != 'check':
-            print('This changes the firmware of your camera. If it goes wrong, the camera may not start again.\n'
-                  'Battery full? USB cable firmly connected? HDMI unplugged?')
-            if input('Type "%s" to continue: ' % args.mode).strip() != args.mode:
-                sys.exit('Cancelled, nothing written.')
+            confirm(args.mode)
 
         def action(backend, _props):
-            return work(backend, args.mode, orig, new)
+            return work(backend, args.mode, orig)
     ok = connect(action)
     print('\nRESULT: ' + ('OK' if ok else 'NOT SUCCESSFUL'))
     sys.exit(not ok)

@@ -2,7 +2,7 @@
 
 All addresses are for the ILCE-6000 with firmware 3.21. Last updated on 28 December 2026.
 
-**Status: works in an emulator that runs the real firmware. Nothing here has been written to a camera, and there is no install tool yet.**
+**Status: `a6000_crop.py` installs and removes the formats in an emulator that runs the real firmware. It has not been used on a camera yet.**
 
 ## Start here next time
 
@@ -15,17 +15,32 @@ Chosen layout: 3:2, 16:9, 65:24 and 2.39:1, each picked directly in the aspect r
 | 4:3 | 65:24 | 6000 x 2208 | 4240 x 1568 | 3008 x 1112 |
 | 1:1 | 2.39:1 | 6000 x 2512 | 4240 x 1776 | 3008 x 1256 |
 
-Three changes are needed, and all three are known:
+Three changes are needed, and the tool makes all three:
 
 1. Two bytes in `nflasha15` make the menu show 4:3 and 1:1.
-2. The settings get image sizes, aspect values and JPEG target sizes for these two entries.
+2. 36 settings get image sizes, aspect values and JPEG target sizes for these two entries.
 3. Both copies of the settings file get the same change.
 
-Open work, in this order:
+Open work: try it on a real camera and check the open questions at the end of this page.
 
-1. Find a safe way to write the settings on a camera, with restore.
-2. Build the install tool and test it in the emulator, restore included.
-3. Try it on the real camera and check the open questions at the end of this page.
+## The tool
+
+It needs a backup from `a6000_hdmi.py`. The HDMI patch may be installed or not; each tool leaves the other one's change alone.
+
+```bash
+sudo .venv/bin/python a6000_crop.py check
+sudo .venv/bin/python a6000_crop.py install
+sudo .venv/bin/python a6000_crop.py restore
+```
+
+Before `restore`, choose 3:2 on the camera and switch it off and on. The camera remembers the chosen format, and a new format without its size would lose photos. The tool checks this and stops if necessary. It cannot check the memory positions of the mode dial (MR), so save those again in 3:2 first if they contain a new format.
+
+How it stays safe:
+
+- `install` writes the settings first and the menu last, `restore` does it the other way round. If it is interrupted in between, the formats are only invisible, and running the command again finishes the job.
+- The settings are written with the camera's own commands in updater mode (`BKWR` for each value, then `BKSY`). They update both copies and the checksums. The normal camera software does not run in this mode, so nothing else writes the settings.
+- Afterwards the tool reads both copies from flash. The 36 values must be right and every other setting unchanged. Otherwise it writes the old values back.
+- If a value matches neither the backup nor the new formats, the tool writes nothing.
 
 ## How the camera handles aspect ratios
 
@@ -70,13 +85,15 @@ Sizes and targets are empty for 1:1, 17:9 and 4:3. The script scales the 3:2 tar
 
 **Settings file.** `nflasha2` stores it twice, as `BACKUP.BIN` and `BACKUP.BAK`. On the examined camera both were identical, at `0x8800` and `0xec800` in the partition. The checksum is the sum of all bytes except its own four, at `0x20`; `BackupFile` in Sony-PMCA-RE reads and updates it.
 
+**Chosen format.** Setting `0x1070012` holds it: 0 = 4:3, 1 = 3:2, 2 = 16:9, 3 = 1:1. The camera saves it when it switches off. Four more settings follow it (`0x10708d2`, `0x1070910`, `0x1070af9`, `0x1070b75`), so the tool only reads it.
+
 **RAW.** The ARW keeps the full sensor picture in every format. Only its metadata names the cropped size, and it names size L even when M or S is selected.
 
 ## Blockers we ran into
 
 - **The menu patch alone is not safe to use.** The new entries then select a size of 0 x 0. The camera counts the shot, shows no error and saves nothing.
 - **Sizes alone are not enough.** Without JPEG target sizes the photo is lost in the same silent way. `av-cam` logs `MainJpegTargetSize == 0` and `SDF_INTRA_ERR_PARAM` and repeats the encoder call.
-- **Changing only `BACKUP.BIN` has no effect.** The camera still reads the old values, although the checksum is right. With both copies changed it reads the new ones. The reason is not known.
+- **Changing only `BACKUP.BIN` has no effect.** The camera still reads the old values, although the checksum is right. With both copies changed it reads the new ones. The reason is not known. The camera's own write command always updates both.
 - **No more than four entries.** A fifth needs new menu entries in code. A sixth format also needs support in the imaging core, because its tables have five columns.
 
 ## Good to know
@@ -87,6 +104,7 @@ Sizes and targets are empty for 1:1, 17:9 and 4:3. The script scales the 3:2 tar
 - Playback shows the right shape. It treats 65:24 and 2.39:1 as panoramas and offers to scroll.
 - The preview image in the file keeps the shape of the entry: 1440 x 1080 for "4:3", 1088 x 1080 for "1:1".
 - The remaining-shots counter is a quick check. It changes with the format once the new sizes are read.
+- A factory reset ("Initialize") keeps the new sizes and the menu entries and goes back to 3:2.
 - 65:24 is 2.708:1. A height of 2216 would be closer, but 2208 is divisible by 16 like Sony's own L heights. Sony's S height for 16:9 (1688) is divisible by 8 only.
 
 ## Tested in the emulator
@@ -101,7 +119,18 @@ Every photo was taken with RAW & JPEG, and the files were read back from the vir
 | 1:1 | 1:1 | L 4000 x 4000, M 2832 x 2832 |
 | 4:5, camera level | 1:1 | L 3200 x 4000 |
 
-Not tested: 2.39:1 in M and S, other JPEG qualities, burst, bracketing, movies after a format change, and starting the camera again with a new format selected. After one restart the emulated camera was back in 3:2, but it had been quit without switching it off first.
+Not tested: 2.39:1 in M and S, other JPEG qualities, burst, bracketing and movies after a format change.
+
+With `a6000_crop.py`, over the emulator's virtual USB cable:
+
+| Test | Result |
+| --- | --- |
+| `install` on an original camera, then one photo each | 65:24 and 2.39:1 saved in the right size |
+| HDMI patch on top, then `restore` | formats gone, HDMI patch still there, 3:2 photo saved |
+| `restore` while 1:1 is selected | refused, nothing written |
+| Emulator killed 0.12, 0.26 and 0.31 seconds into the save command, which takes about 0.3 s | both copies readable each time: old values after the first two, new values after the third |
+
+After the third kill, one start hung with a black screen, and two more starts of the same image worked. The emulator hangs like this now and then without a kill too. The test does not prove that a real power cut is harmless, so use a full battery.
 
 ## Still open
 
@@ -109,7 +138,6 @@ Not tested: 2.39:1 in M and S, other JPEG qualities, burst, bracketing, movies a
 - How the display and viewfinder are framed. The emulator does not crop its live picture, not even for 16:9. In the "4:3" entry the grid lines follow 4:3. `viewUnified4.so` names the ratios 2/3, 1/1, 3/4 and 9/16, so the frame is probably fixed per entry.
 - Whether lens correction, exposure metering and focus areas accept sizes that differ from the entry's ratio.
 - Whether other programs reject the sizes. `libBizFw.so`, `libmprctrl.so` and `libScalarDaemon.so` also refer to the size entries.
-- How to write both copies of the settings safely. The running camera also writes them, so a change can be overwritten or mixed with an old state.
 - Whether the texts "4:3" and "1:1" can be renamed. Nobody has looked yet.
 
 ## Repeat the tests
@@ -119,7 +147,8 @@ The scripts only build and run images for the emulator. They need your own backu
 | Script | Use |
 | --- | --- |
 | [derive_crop_menu.py](../research/derive_crop_menu.py) | checks the two menu bytes in a backup |
-| [derive_crop_sizes.py](../research/derive_crop_sizes.py) | lists the settings to change; `LAYOUT` holds the formats |
+| [a6000_crop.py](../a6000_crop.py) | the tool; `LAYOUT` holds the formats |
+| [test_a6000_crop.py](../test_a6000_crop.py) | its error cases, without a camera |
 | [build_test_flash.py](../research/emulator/build_test_flash.py) | builds a flash image with all three changes |
 | [emu.sh](../research/emulator/emu.sh) | installs and starts the image in the emulator |
 | [drive.py](../research/emulator/drive.py) | presses keys, takes photos and screenshots |
@@ -142,10 +171,14 @@ The scripts only build and run images for the emulator. They need your own backu
    python research/emulator/card.py run
    ```
 
+To test the tool itself, install your unchanged `nflasha` (copied to `orig.flash`) and add `-M usb-socket=127.0.0.1:7643` to the `boot` command. Set `A6K_PMCA` as described in [how-it-works.md](how-it-works.md) and start the tool after about 50 seconds, before the camera goes to sleep. When it says "follow the instructions on the camera screen", send `key:ret` every few seconds until it continues. A run takes about two minutes. If the emulator is slow, raise the limit `range(60)` in `pmca/commands/usb.py` of that checkout.
+
 Traps in the emulator:
 
 - A new virtual card first asks to create an image database. Confirm with `ret`, wait about 14 seconds and confirm again. Keep a copy of the finished `run.sd` for later runs.
 - Without a lens, the camera only takes photos with "Release w/o Lens" on and "AF w/ shutter" off.
 - The camera goes to sleep after about a minute without a key press and then ignores keys. It also ignored keys that came too early. Check a screenshot before you trust a missing photo: one of our failed tests had simply stayed in 3:2.
-- `install` needs a NAND file that does not exist yet. An existing one fails with `/dev/nflasha missing`.
+- The power switch (`o`) often hangs. For a clean switch-off, wait until `RUN.log` says `sub-micro power off` (about a minute without a key press). Only then is the chosen format saved.
+- Run at most two emulators at once. With four, keys and USB came too late.
+- `emu.sh install` needs a NAND file that does not exist yet. An existing one fails with `/dev/nflasha missing`.
 - To read the messages of the imaging core, compile `tools/avlog.c` from the emulator to `avlog.dylib` in the work folder and add `log` to the `boot` command. This is how both causes of lost photos were found.

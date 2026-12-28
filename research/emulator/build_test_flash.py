@@ -5,11 +5,10 @@ import io
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from derive_crop_sizes import entries       # also adds vendor/Sony-PMCA-RE to the path
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from a6000_crop import entries              # also adds Sony-PMCA-RE to the path
+from a6000_hdmi import MENU                 # nflasha15, see derive_crop_menu.py
 from pmca.backup import BackupFile
-
-MENU = {0x3274543: (0x23, 0x00), 0x3274544: (0xb9, 0xbf)}       # nflasha15, see derive_crop_menu.py
 
 
 def positions(data, part):

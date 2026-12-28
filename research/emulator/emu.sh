@@ -1,7 +1,8 @@
 #!/bin/bash
 # Runs the A6000 firmware in a6k-emulator, without a window and without network.
 #   emu.sh install NAME.flash        -> NAME.nand (about 10 s)
-#   emu.sh boot NAME.nand RUN [log]  -> runs until "drive.py RUN quit"; "log" also writes RUN.av (slower)
+#   emu.sh boot NAME.nand RUN [log] [QEMU options]
+#                                    -> runs until "drive.py RUN quit"; "log" also writes RUN.av (slower)
 # Needs: A6K_EMU = built emulator, A6K_FW = unpacked nflasha3 of firmware 3.21 (vmlinux.bin, av-cam.bin).
 # All files are in the current folder. See docs/crop-formats.md.
 set -e
@@ -26,9 +27,10 @@ boot)
     [ ! -f live.pgm ] || extra+=(-global cxd90014-aif.lv-source=file:live.pgm)
     [ ! -f still.ppm ] || extra+=(-global cxd90014-sa.still-source=file:still.ppm)
     # the two addresses are the ends of av-cam's printf functions (3.21)
-    [ "$4" != log ] || extra+=(-plugin "./avlog.dylib,log=0x435ab89a:4,log=0x4390273c:13" -d plugin -D "$r.av")
+    shift 3
+    [ "$1" != log ] || { shift; extra+=(-plugin "./avlog.dylib,log=0x435ab89a:4,log=0x4390273c:13" -d plugin -D "$r.av"); }
     exec "$Q" -M "sony-a6000,audiodev=snd0,submicro=on,submicro-frames=$A6K_EMU/data/submicro_frames.bin,nand=$r.nand,loader=$A6K_EMU/provision/loader.cpio,warm-resume=off,preload=$A6K_EMU/data/handoff_80021000.bin@0x80021000" \
-        "${COMMON[@]}" -serial null -drive "if=sd,file=$r.sd,format=raw" "${extra[@]}" \
+        "${COMMON[@]}" -serial null -drive "if=sd,file=$r.sd,format=raw" "${extra[@]}" "$@" \
         -qmp "unix:$r.q,server=on,wait=off" > "$r.log" 2>&1 ;;
-*) sed -n 2,6p "$0"; exit 1 ;;
+*) sed -n 2,7p "$0"; exit 1 ;;
 esac

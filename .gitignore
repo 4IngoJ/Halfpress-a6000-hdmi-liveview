@@ -6,6 +6,9 @@ nflasha*
 *.dat
 *.img
 *.patched
+*.flash
+*.nand
+*.sd
 .venv/
 __pycache__/
 .DS_Store
