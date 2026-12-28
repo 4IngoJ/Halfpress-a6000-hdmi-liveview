@@ -73,7 +73,14 @@ Known flaws:
 
 ## Slots
 
-Only 1:1 and 4:3 are unused and accepted by both the menu and the imaging core. Two of the four formats fit at a time. A third has to replace 16:9, and more than that needs new code.
+Only 1:1 and 4:3 are unused and accepted by both the menu and the imaging core. The menu has no entry for 17:9, so a fifth slot needs new code. Each slot has its own entries for L, M and S, though, and these do not have to share a shape. All four formats fit that way, and 3:2 and 16:9 stay as they are:
+
+| Aspect ratio in the menu | L | M | S |
+| --- | --- | --- | --- |
+| 1:1 | 1:1, 4000 x 4000 | 4:5, 3200 x 4000 | 1:1, 2000 x 2000 |
+| 4:3 | 65:24, 6000 x 2208 | 2.39:1, 6000 x 2512 | 65:24, 3008 x 1112 |
+
+All L and M formats saved correct JPEGs from this one image in the emulator, and RAW kept the full picture. The size has to be chosen in 3:2 first, because "Image Size" cannot be opened in the new formats. The RAW metadata names the L size of the slot even when M is selected.
 
 ## Not known yet
 
@@ -82,4 +89,4 @@ Only 1:1 and 4:3 are unused and accepted by both the menu and the imaging core. 
 - Whether lens correction, exposure metering and focus areas accept sizes that differ from the slot's ratio.
 - How to write both copies of the settings on a camera safely. The running camera also writes them.
 
-Next step: decide the slots, then a tool that changes the settings and can restore them.
+Next step: a tool that changes the settings and can restore them.

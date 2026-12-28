@@ -1,6 +1,5 @@
 """Shows the settings that more aspect ratios need. Reads only, writes nothing.
-Usage: derive_crop_sizes.py <Backup.bin from your backup> [1:1=FORMAT] [4:3=FORMAT]
-FORMAT: 1:1, 4:5, 2.39:1 or 65:24. Default: 1:1=1:1 4:3=65:24
+Usage: derive_crop_sizes.py <Backup.bin from your backup>
 
 Tested in an emulator only, see docs/crop-formats.md.
 """
@@ -11,11 +10,9 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'vendor', 'Sony-PMCA-RE'))
 
 SLOTS = ['1:1', '16:9', '17:9', '3:2', '4:3']       # order of the formats in all tables
-FORMATS = {                                         # L, M, S
-    '1:1': ((4000, 4000), (2832, 2832), (2000, 2000)),
-    '4:5': ((3200, 4000), (2272, 2832), (1600, 2000)),
-    '2.39:1': ((6000, 2512), (4240, 1776), (3008, 1256)),
-    '65:24': ((6000, 2208), (4240, 1568), (3008, 1112)),
+LAYOUT = {                                          # slot: L, M, S. Two formats share a slot
+    '1:1': ((4000, 4000), (3200, 4000), (2000, 2000)),      # 1:1, 4:5, 1:1 small
+    '4:3': ((6000, 2208), (6000, 2512), (3008, 1112)),      # 65:24, 2.39:1, 65:24 small
 }
 SIZE, ASPECT = (0x502b9, 0x502be, 0x502c3), (0x502d8, 0x502ce, 0x502d3)     # first entry for L, M, S
 TARGET = (                                          # largest JPEG in KB: 6 entries per format, for L, M, S
@@ -25,15 +22,15 @@ TARGET = (                                          # largest JPEG in KB: 6 entr
 )
 
 
-def entries(get, choice):
-    """get(id) -> bytes; choice: slot -> format. Returns {id: new bytes}."""
+def entries(get, layout=LAYOUT):
+    """get(id) -> bytes. Returns {id: new bytes}."""
     new = {}
-    for slot, name in choice.items():
+    for slot, sizes in layout.items():
         i, ref = SLOTS.index(slot), SLOTS.index('3:2')
-        for z, (w, h) in enumerate(FORMATS[name]):
+        for z, (w, h) in enumerate(sizes):
             assert get(SIZE[z] + i) == bytes(8), 'slot %s is already in use' % slot
             new[SIZE[z] + i] = struct.pack('<HHI', w, h, w * h)
-            if name != slot:
+            if w != h:                              # the empty 1:1 entries already say 1:1
                 new[ASPECT[z] + i] = struct.pack('<HH', w, h)
             pixels = struct.unpack('<HHI', get(SIZE[z] + ref))[2]
             for k in range(6):                      # same bytes per pixel as 3:2
@@ -45,13 +42,10 @@ def entries(get, choice):
 
 def main():
     from pmca.backup import BackupFile
-    choice = dict(a.split('=') for a in sys.argv[2:]) or {'1:1': '1:1', '4:3': '65:24'}
-    if not set(choice) <= {'1:1', '4:3'} or not set(choice.values()) <= set(FORMATS):
-        sys.exit(__doc__)
     with open(sys.argv[1], 'rb') as f:
         backup = BackupFile(f)                      # checks the checksum
         get = lambda i: backup.getProperty(i).data
-        for i, data in sorted(entries(get, choice).items()):
+        for i, data in sorted(entries(get).items()):
             print('%#x: %s -> %s' % (i, get(i).hex(), data.hex()))
 
 
