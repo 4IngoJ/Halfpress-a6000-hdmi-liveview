@@ -7,7 +7,6 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from a6000_crop import entries              # also adds Sony-PMCA-RE to the path
-from a6000_hdmi import MENU                 # nflasha15, see derive_crop_menu.py
 from pmca.backup import BackupFile
 
 
@@ -26,7 +25,7 @@ def main():
         with open(os.path.join(sys.argv[1], name), 'rb') as f:
             return f.read()
     flash, settings = bytearray(read('nflasha')), read('Backup.bin')
-    (menu,), (part,) = positions(flash, read('nflasha15')), positions(flash, read('nflasha2'))
+    (part,) = positions(flash, read('nflasha2'))
     copies = positions(read('nflasha2'), settings)
     assert len(copies) == 2, 'expected BACKUP.BIN and BACKUP.BAK'       # changing only the first has no effect
 
@@ -44,9 +43,6 @@ def main():
 
     for at in copies:
         flash[part + at:part + at + len(settings)] = f.getvalue()
-    for at, (old, patched) in MENU.items():
-        assert flash[menu + at] == old, 'other firmware or already patched'
-        flash[menu + at] = patched
     with open(sys.argv[2], 'wb') as out:
         out.write(flash)
 

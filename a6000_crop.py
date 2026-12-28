@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Sony A6000 (firmware 3.21): 65:24 and 2.39:1 as extra aspect ratios. Tested in an emulator only, see docs/crop-formats.md.
+"""Sony A6000 (firmware 3.21): 65:24 and 2.39:1 as sizes L and M of the aspect ratio 16:9. See docs/crop-formats.md.
 
   check     read only: are the formats installed?
-  install   write the image sizes to the settings, then show the entries "4:3" (65:24) and "1:1" (2.39:1) in the menu
-  restore   hide the entries again, then write the original settings back
+  install   write the image sizes to the settings. 16:9 then means L = 65:24, M = 2.39:1, S = 16:9
+  restore   write the original settings back, also remove what the first version of this tool installed
 
 Needs a backup made with a6000_hdmi.py. The HDMI patch may be installed or not, it stays as it is.
 """
@@ -18,10 +18,12 @@ import sys
 import a6000_hdmi as hdmi                           # also finds Sony-PMCA-RE
 
 SLOTS = ['1:1', '16:9', '17:9', '3:2', '4:3']       # order of the formats in all tables
-LAYOUT = {                                          # menu entry: L, M, S. Other layouts: docs/crop-formats.md
-    '4:3': ((6000, 2208), (4240, 1568), (3008, 1112)),      # 65:24
-    '1:1': ((6000, 2512), (4240, 1776), (3008, 1256)),      # 2.39:1
+LAYOUT = {'16:9': ((6000, 2208), (6000, 2512), (6000, 3376))}      # menu entry: L, M, S
+FIRST = {                                           # first version, together with hdmi.MENU: no effect on a real camera
+    '4:3': ((6000, 2208), (4240, 1568), (3008, 1112)),
+    '1:1': ((6000, 2512), (4240, 1776), (3008, 1256)),
 }
+ORIGINAL = {'16:9': ((6000, 3376), (4240, 2400), (3008, 1688))}     # all other formats in LAYOUT and FIRST: empty
 SIZE, ASPECT = (0x502b9, 0x502be, 0x502c3), (0x502d8, 0x502ce, 0x502d3)     # first entry for L, M, S
 TARGET = (                                          # largest JPEG in KB: 6 entries per format, for L, M, S
     (0x50217, 0x5000c, 0x5021d, 0x50012, 0x50018),
@@ -36,20 +38,22 @@ COPIES = ('/setting/Backup.bin', '/setting/Backup.bak')
 
 def entries(get, layout=LAYOUT):
     """get(id) -> bytes of an original camera. Returns {id: new bytes}."""
-    new = {}
+    new, ref = {}, SLOTS.index('3:2')
+    full = [struct.unpack('<HHI', get(SIZE[z] + ref)) for z in range(3)]
     for slot, sizes in layout.items():
-        i, ref = SLOTS.index(slot), SLOTS.index('3:2')
+        i = SLOTS.index(slot)
         for z, (w, h) in enumerate(sizes):
-            if get(SIZE[z] + i) != bytes(8):
-                raise ValueError('The backup already has a size for %s. Nothing will be written.' % slot)
+            before = ORIGINAL.get(slot, ((0, 0),) * 3)[z]
+            if get(SIZE[z] + i) != struct.pack('<HHI', *before, before[0] * before[1]):
+                raise ValueError('The backup does not have the original size for %s. Nothing will be written.' % slot)
             new[SIZE[z] + i] = struct.pack('<HHI', w, h, w * h)
             if w != h:                              # the empty 1:1 entries already say 1:1
                 new[ASPECT[z] + i] = struct.pack('<HH', w, h)
-            pixels = struct.unpack('<HHI', get(SIZE[z] + ref))[2]
-            for k in range(6):                      # same bytes per pixel as 3:2
-                kb = struct.unpack('<I', get(TARGET[z][ref] + k))[0]
+            like = max(n for n in range(3) if full[n][0] >= w)     # same bytes per pixel as 3:2 with this width
+            for k in range(6):
+                kb = struct.unpack('<I', get(TARGET[like][ref] + k))[0]
                 if kb:
-                    new[TARGET[z][i] + k] = struct.pack('<I', kb * w * h // pixels)
+                    new[TARGET[z][i] + k] = struct.pack('<I', kb * w * h // full[like][2])
     return new
 
 
@@ -60,15 +64,15 @@ def parse(data):
 
 
 def load(path):
-    """-> (original nflasha15, original settings, new settings) from an undamaged backup."""
+    """-> (original nflasha15, original settings, new settings, those of the first version) from an undamaged backup."""
     orig, path = hdmi.load(path), path or hdmi.find_backup()
     with open(os.path.join(path, 'Backup.bin'), 'rb') as f:
         data = f.read()
     if hashlib.sha256(data).hexdigest() != hdmi.sums(path).get('Backup.bin'):
         raise ValueError('The backup of the settings is damaged.')
     props = parse(data)
-    new = entries(props.__getitem__)
-    return orig, {i: props[i] for i in new}, new
+    new, first = entries(props.__getitem__), entries(props.__getitem__, FIRST)
+    return orig, {i: props[i] for i in new | first}, new, first
 
 
 def read_settings(backend):
@@ -82,10 +86,11 @@ def read_settings(backend):
     return copies
 
 
-def state(copies, old, new):
-    def is_(*wanted):
-        return all(c[i] in [w[i] for w in wanted] for c in copies for i in new)
-    return 'original' if is_(old) else 'installed' if is_(new) else 'incomplete' if is_(old, new) else 'unknown'
+def state(copies, old, new, first):
+    if any(c[i] not in (old[i], new.get(i), first.get(i)) for c in copies for i in old):
+        return 'unknown'
+    found = {c[i] == new[i] for c in copies for i in new if old[i] != new[i]}
+    return 'incomplete' if len(found) > 1 else 'installed' if True in found else 'original'
 
 
 def write_settings(backend, mode, want, undo):
@@ -115,42 +120,34 @@ def write_settings(backend, mode, want, undo):
                      'Save this output and ask for help first.')
 
 
-def work(backend, mode, orig, old, new):
+def work(backend, mode, orig, old, new, first):
     copies = read_settings(backend)
-    now = state(copies, old, new)
+    now = state(copies, old, new, first)
     print('Settings: ' + now, flush=True)
     if now == 'unknown':
         print('STOPPED: the settings do not match the backup. Nothing written.')
         return False
+    if any(c[i] == first[i] != old[i] for c in copies for i in first):
+        print('The first version of this tool is still there. It has no effect, "restore" removes it.', flush=True)
 
     def menu(step):
         print('Menu:', flush=True)
         return hdmi.work(backend, step, orig, hdmi.MENU, hdmi.PATCH)
-
-    def settings(want):
-        return write_settings(backend, mode, want, old)
     if mode == 'check':
         memory = parse(backend.getBackupData())
         print('Only in memory: ' + (', '.join(hex(i) for i in memory if memory[i] not in [c.get(i) for c in copies]) or '-'))
         return menu('check') and now != 'incomplete'
-    # The menu entries without the settings lose photos without an error. So the settings come first and go last.
     if mode == 'install':
-        if not menu('check') or not (now == 'installed' or settings(new)):
-            return False
-        try:
-            return menu('patch')
-        except Exception as e:
-            print('Error: %s\nThe settings are written, the menu is unchanged. This is safe: '
-                  'run "install" again or undo it with "restore".' % e)
-            return False
+        return now == 'installed' or write_settings(backend, mode, new, {i: old[i] for i in new})
     if any(c[FORMAT] not in ORIGINAL_FORMATS for c in copies):
         # Without its size, the chosen format would lose photos, and the original menu cannot show it
-        print('STOPPED: the camera is set to one of the new formats. Nothing written.\n'
+        print('STOPPED: the camera is set to 4:3 or 1:1. Nothing written.\n'
               'Choose 3:2 on the camera, switch it off and on, and run "restore" again.')
         return False
+    # Menu entries without their sizes lose photos without an error, so the menu goes first
     if not menu('restore'):
         return False
-    return now == 'original' or settings(old)
+    return all(c[i] == old[i] for c in copies for i in old) or write_settings(backend, mode, old, old)
 
 
 def main():

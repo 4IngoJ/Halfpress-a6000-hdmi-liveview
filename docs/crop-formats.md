@@ -2,39 +2,24 @@
 
 All addresses are for the ILCE-6000 with firmware 3.21. Last updated on 28 December 2026.
 
-**Status: the menu patch has no effect on a real camera.** `a6000_crop.py install` ran on our A6000 on 28 December 2026 and verified everything, but the menu still shows only 3:2 and 16:9, even after a minute without a battery. The reason is the first item under "Blockers". The way forward is three shapes under 16:9, see "Next attempt".
+**Status: 65:24 and 2.39:1 work in an emulator that runs the real firmware, as sizes L and M of 16:9. They have not been tried on a real camera yet.** The first version put them into the menu entries 4:3 and 1:1. That has no effect on a real camera, see the first item under "Blockers".
 
 ## Start here next time
 
-Chosen layout: 3:2, 16:9, 65:24 and 2.39:1, each picked directly in the aspect ratio menu.
-
-| Menu entry | Photo | L | M | S |
-| --- | --- | --- | --- | --- |
-| 3:2 | 3:2 | 6000 x 4000 | 4240 x 2832 | 3008 x 2000 |
-| 16:9 | 16:9 | 6000 x 3376 | 4240 x 2400 | 3008 x 1688 |
-| 4:3 | 65:24 | 6000 x 2208 | 4240 x 1568 | 3008 x 1112 |
-| 1:1 | 2.39:1 | 6000 x 2512 | 4240 x 1776 | 3008 x 1256 |
-
-Three changes are needed, and the tool makes all three:
-
-1. Two bytes in `nflasha15` make the menu show 4:3 and 1:1.
-2. 36 settings get image sizes, aspect values and JPEG target sizes for these two entries.
-3. Both copies of the settings file get the same change.
-
-Open work: try it on a real camera and check the open questions at the end of this page.
-
-## Next attempt: three shapes under 16:9
-
-The original menu offers L, M and S for 16:9. Each size has its own settings, so each can have its own shape. This needs 24 settings and no firmware change:
+The original menu offers L, M and S for 16:9. Each size has its own settings, so each can have its own shape. This needs 18 settings and no firmware change:
 
 | Menu | Photo | Size |
 | --- | --- | --- |
-| 3:2, L / M / S | 3:2 | unchanged |
+| 3:2, L / M / S | 3:2 | 6000 x 4000, 4240 x 2832, 3008 x 2000 |
 | 16:9, L | 65:24 | 6000 x 2208 |
 | 16:9, M | 2.39:1 | 6000 x 2512 |
 | 16:9, S | 16:9 | 6000 x 3376 |
 
-In the emulator, with the original menu, all three photos were saved in these sizes and RAW kept the full picture. The menu still says 20M, 10M and 5.1M. It has not been tried on a camera, and `a6000_crop.py` does not support this layout yet. The memory image also holds the original sizes, at `0x8220fd20` and `0x8a0e38e0`. Whether the camera replaces both from the settings file at startup is not known. If it does not, 16:9 photos should keep their normal shape.
+The menu still says 20M, 10M and 5.1M. The original sizes M and S of 16:9 are gone while this is installed.
+
+The memory image that the camera loads at startup also holds the original sizes, at `0x8220fd20` and `0x8a0e38e0`. Whether the camera replaces both from the settings file is not known. If it does not, 16:9 photos should keep their normal shape.
+
+Open work: try it on a real camera and check the open questions at the end of this page.
 
 ## The tool
 
@@ -46,13 +31,13 @@ sudo .venv/bin/python a6000_crop.py install
 sudo .venv/bin/python a6000_crop.py restore
 ```
 
-Before `restore`, choose 3:2 on the camera and switch it off and on. The camera remembers the chosen format, and a new format without its size would lose photos. The tool checks this and stops if necessary. It cannot check the memory positions of the mode dial (MR), so save those again in 3:2 first if they contain a new format.
+`restore` also removes what the first version of the tool installed: 36 settings and the menu patch. If the camera is set to 4:3 or 1:1, it stops and asks you to choose 3:2 first.
 
 How it stays safe:
 
-- `install` writes the settings first and the menu last, `restore` does it the other way round. If it is interrupted in between, the formats are only invisible, and running the command again finishes the job.
+- `install` writes settings only, never the firmware. `restore` writes the firmware only if the old menu patch is still there.
 - The settings are written with the camera's own commands in updater mode (`BKWR` for each value, then `BKSY`). They update both copies and the checksums. The normal camera software does not run in this mode, so nothing else writes the settings.
-- Afterwards the tool reads both copies from flash. The 36 values must be right, and every other setting must have its old value from the files or from memory. Clock and status values (`0x51....`) are left out. If something is wrong, the tool writes the old values back.
+- Afterwards the tool reads both copies from flash. The written values must be right, and every other setting must have its old value from the files or from memory. Clock and status values (`0x51....`) are left out. If something is wrong, the tool writes the old values back.
 - If a value matches neither the backup nor the new formats, the tool writes nothing.
 
 ## How the camera handles aspect ratios
@@ -131,6 +116,7 @@ Every photo was taken with RAW & JPEG, and the files were read back from the vir
 | Format | Menu entry | JPEG |
 | --- | --- | --- |
 | 3:2 and 16:9 (reference) | own | 6000 x 4000, 6000 x 3376 |
+| 65:24, 2.39:1 and 16:9 (current layout) | 16:9 | L 6000 x 2208, M 6000 x 2512, S 6000 x 3376 |
 | 65:24 | 4:3 | L 6000 x 2208, M 4240 x 1568, S 3008 x 1112 |
 | 2.39:1 | 1:1 and 4:3 | L 6000 x 2512 |
 | 1:1 | 1:1 | L 4000 x 4000, M 2832 x 2832 |
@@ -138,7 +124,15 @@ Every photo was taken with RAW & JPEG, and the files were read back from the vir
 
 Not tested: 2.39:1 in M and S, other JPEG qualities, burst, bracketing and movies after a format change.
 
-With `a6000_crop.py`, over the emulator's virtual USB cable:
+With the current `a6000_crop.py`, over the emulator's virtual USB cable:
+
+| Test | Result |
+| --- | --- |
+| `install` on an original camera, then one photo each in L, M and S of 16:9 | all three saved in the right size |
+| `install` on a camera with the first version, like ours | 18 settings written and verified |
+| `restore` after that | menu patch and all 54 settings back to the original, 16:9 photo is 6000 x 3376 again |
+
+With the first version:
 
 | Test | Result |
 | --- | --- |
@@ -166,7 +160,7 @@ The scripts only build and run images for the emulator. They need your own backu
 | [derive_crop_menu.py](../research/derive_crop_menu.py) | checks the two menu bytes in a backup |
 | [a6000_crop.py](../a6000_crop.py) | the tool; `LAYOUT` holds the formats |
 | [test_a6000_crop.py](../test_a6000_crop.py) | its error cases, without a camera |
-| [build_test_flash.py](../research/emulator/build_test_flash.py) | builds a flash image with all three changes |
+| [build_test_flash.py](../research/emulator/build_test_flash.py) | builds a flash image with the 18 settings |
 | [emu.sh](../research/emulator/emu.sh) | installs and starts the image in the emulator |
 | [drive.py](../research/emulator/drive.py) | presses keys, takes photos and screenshots |
 | [card.py](../research/emulator/card.py) | reads the photos from the virtual card and prints their sizes |
@@ -181,10 +175,10 @@ The scripts only build and run images for the emulator. They need your own backu
    research/emulator/emu.sh boot crop.nand run
    ```
 
-4. After about 50 seconds, choose "4:3" and take a photo. `down*3` chooses "1:1".
+4. After about 50 seconds, choose 16:9 and take a photo in size L.
 
    ```bash
-   python research/emulator/drive.py run key:m wait:2 'key:right*8' key:down key:ret wait:1 'key:down*2' key:ret wait:1 shot:menu key:m wait:2 shoot
+   python research/emulator/drive.py run key:m wait:2 'key:right*8' key:down key:ret wait:1 key:down key:ret wait:1 shot:menu key:m wait:2 shoot
    python research/emulator/card.py run
    ```
 
