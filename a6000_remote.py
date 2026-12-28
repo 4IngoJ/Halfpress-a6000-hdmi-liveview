@@ -26,6 +26,7 @@ PHOTO = 0xffffc001                                  # the oldest photo waiting i
 
 # Properties and buttons
 FOCUS_MODE, FOCUS_STATE, RAM_PHOTOS, RECORDING, BATTERY = 0x500a, 0xd213, 0xd215, 0xd21d, 0xd218
+EXPOSURE_MODE = 0x500e
 HALF_PRESS, FULL_PRESS, MOVIE = 0xd2c1, 0xd2c2, 0xd2c8
 DOWN, UP = 2, 1
 
@@ -44,14 +45,20 @@ def iso(v):
     return base + (' NR' if v >> 24 else '')
 
 
-# Set directly: code -> (label, {value: text})
+# Exposure bracketing: number of photos, step and "one press" / "one press per photo" are part of the value
+BRACKETS = {n << 8 | 0x8000 | step + single: 'Bracket %s EV, %d photos%s' % (ev, n, '' if single else ', one by one')
+            for step, ev in ((0x36, '0.3'), (0x56, '0.5'), (0x76, '0.7'), (0x10, '1'), (0x20, '2'), (0x30, '3'))
+            for n in (3, 5) for single in (1, 0)}
+# Set directly: code -> (label, {value: text}). Values without a text are not offered.
 CHOICES = {
     0x5004: ('Quality', {2: 'JPEG Standard', 3: 'JPEG Fine', 16: 'RAW', 19: 'RAW + JPEG'}),
     0xd203: ('Image size', {1: 'L', 2: 'M', 3: 'S'}),
     0xd211: ('Aspect ratio', {1: '3:2', 2: '16:9'}),
     0x500a: ('Focus mode', {1: 'MF', 2: 'AF-S', 0x8004: 'AF-C', 0x8005: 'AF-A', 0x8006: 'DMF'}),
     0x5013: ('Drive mode', {1: 'Single', 2: 'Continuous', 0x8012: 'Continuous Lo', 0x8015: 'Continuous Mid',
-                            0x8005: 'Self-timer 2 s', 0x8004: 'Self-timer 10 s'}),
+                            0x8005: 'Self-timer 2 s', 0x8004: 'Self-timer 10 s', 0x8008: 'Self-timer 10 s, 3 photos',
+                            0x8009: 'Self-timer 10 s, 5 photos', 0x8018: 'Bracket WB Lo', 0x8028: 'Bracket WB Hi',
+                            0x8019: 'Bracket DRO Lo', 0x8029: 'Bracket DRO Hi', **BRACKETS}),
     0x5005: ('White balance', {2: 'Auto', 4: 'Daylight', 0x8011: 'Shade', 0x8010: 'Cloudy', 6: 'Incandescent',
                                0x8001: 'Fluor. warm white', 0x8002: 'Fluor. cool white', 0x8003: 'Fluor. day white',
                                0x8004: 'Fluor. daylight', 7: 'Flash', 0x8012: 'Color temperature', 0x8023: 'Custom'}),
@@ -65,7 +72,7 @@ STEPS = {
     0x5010: ('Exposure comp.', lambda v: '%+.1f' % (v / 1000) if v else '0'),
 }
 MODES = {1: 'M', 2: 'P', 3: 'A', 4: 'S', 0x8000: 'Intelligent Auto', 0x8001: 'Superior Auto', 0x8041: 'Panorama',
-         0x8050: 'Movie P', 0x8051: 'Movie A', 0x8052: 'Movie S', 0x8053: 'Movie M'}
+         0x8050: 'Movie P', 0x8051: 'Movie A', 0x8052: 'Movie S', 0x8053: 'Movie M', 0x8054: 'Movie'}
 
 
 class Disconnected(Exception):
@@ -103,10 +110,6 @@ class Usb:
             raise
 
     def claim(self, util):
-        try:
-            self.dev.detach_kernel_driver(0)        # macOS: takes the camera away from the system (needs sudo)
-        except (self.error, NotImplementedError):
-            pass
         for attempt in range(20):
             try:
                 return util.claim_interface(self.dev, 0)
@@ -256,6 +259,8 @@ class Camera:
         self.press(HALF_PRESS, DOWN if on else UP)
 
     def shutter(self):
+        if MODES.get(self.value(EXPOSURE_MODE), '').startswith('Movie'):    # the camera would silently ignore it
+            raise Rejected('The mode dial is on Movie. Turn it to another mode to take photos.')
         try:
             self.press(HALF_PRESS, DOWN)
             self.press(FULL_PRESS, DOWN)
@@ -280,13 +285,15 @@ class Camera:
             self.press(MOVIE, UP)
             if not on and self.wait(lambda: self.value(RECORDING) != 1, 3):
                 return
-            raise Rejected('Recording did not start. Is there a memory card in the camera? Try the mode dial on Movie.'
+            raise Rejected('Recording did not start. Is there a memory card in the camera, and is its menu closed?'
                            if on else 'Recording did not stop. Press the MOVIE button on the camera.')
 
     def set(self, code, value):
         kind, enabled, _, choices = self.props.get(code, (0, 0, 0, []))
         if code not in CHOICES or value not in choices:
             raise Rejected('This setting is not available.')
+        if not enabled and self.value(RAM_PHOTOS):  # the camera locks some settings until the photo is transferred
+            raise Rejected('The last photo is still being transferred. Try again in a moment.')
         if not enabled:
             raise Rejected('%s cannot be changed in the current mode.' % CHOICES[code][0])
         self.ptp.call(SET_PROP, code, data=struct.pack('<' + TYPES[kind], value))
@@ -310,11 +317,14 @@ class Camera:
         out = []
         for code, (label, text) in STEPS.items():
             if code in self.props:
-                out.append({'code': code, 'label': label, 'text': text(self.value(code)), 'enabled': True})
+                out.append({'code': code, 'label': label, 'text': text(self.value(code)),
+                            'enabled': self.props[code][1] == 1})     # 2: display only
         for code, (label, names) in CHOICES.items():
             if code in self.props:
                 _, enabled, value, choices = self.props[code]
-                every = choices if value in choices else [value] + choices
+                every = [c for c in choices if c in names or c == value]
+                if value not in every:
+                    every.insert(0, value)
                 out.append({'code': code, 'label': label, 'value': value, 'enabled': bool(enabled),
                             'choices': [[c, names.get(c, 'Other (%#x)' % c)] for c in every]})
         return out
@@ -333,8 +343,8 @@ def find():
 # ---------------------------------------------------------------- session: connect, poll, save photos
 
 class Session:
-    def __init__(self, folder, connect=find, owner=None):
-        self.folder, self.connect, self.owner = folder, connect, owner
+    def __init__(self, folder, connect=find):
+        self.folder, self.connect = folder, connect
         self.lock, self.camera = threading.Lock(), None
         self.unsaved, self.files, self.message = [], [], 'Looking for the camera ...'
 
@@ -344,7 +354,7 @@ class Session:
             return {'connected': False, 'message': self.message, 'files': self.files, 'folder': self.folder}
         return {'connected': True, 'message': self.message, 'files': self.files, 'folder': self.folder,
                 'settings': cam.settings(), 'battery': cam.value(BATTERY, -1),
-                'mode': MODES.get(cam.value(0x500e), 'Scene'), 'recording': cam.value(RECORDING) == 1,
+                'mode': MODES.get(cam.value(EXPOSURE_MODE), 'Scene'), 'recording': cam.value(RECORDING) == 1,
                 'focus': cam.value(FOCUS_STATE), 'waiting': cam.value(RAM_PHOTOS) > 0}
 
     def drop(self, error):
@@ -413,8 +423,6 @@ class Session:
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
-            if self.owner:
-                os.chown(path + '.part', *self.owner)
             os.rename(path + '.part', path)
         except OSError:
             if os.path.exists(path + '.part'):
@@ -468,6 +476,9 @@ def server(session, port):
                     self.answer(200, f.read(), 'text/html; charset=utf-8')
             elif self.path == '/api/state':
                 self.answer(200, session.state())
+            elif self.path == '/api/props':             # everything the camera reports, for bug reports
+                cam = session.camera
+                self.answer(200, {'%#x' % code: prop for code, prop in cam.props.copy().items()} if cam else {})
             else:
                 self.answer(404, {'error': 'not found'})
 
@@ -499,8 +510,8 @@ def main():
     parser.add_argument('--port', type=int, default=6321)
     parser.add_argument('--no-browser', action='store_true', help='do not open the page')
     args = parser.parse_args()
-    if sys.platform == 'darwin' and os.geteuid() != 0:
-        sys.exit('Please run with sudo (macOS does not release the camera otherwise).')
+    if sys.platform == 'darwin' and os.geteuid() == 0:
+        sys.exit('Please run without sudo. Otherwise the photos would belong to the administrator.')
     try:
         import usb.backend.libusb1 as libusb
     except ImportError:
@@ -508,21 +519,15 @@ def main():
     paths = [None, '/opt/homebrew/lib/libusb-1.0.dylib', '/usr/local/lib/libusb-1.0.dylib']
     if not any(libusb.get_backend(find_library=p and (lambda _, p=p: p)) for p in paths):
         sys.exit('libusb is missing, see "Setup" in README.md')
-    user, owner = os.environ.get('SUDO_USER'), None
-    if user:
-        owner = int(os.environ['SUDO_UID']), int(os.environ['SUDO_GID'])
-    folder = os.path.abspath(args.folder or os.path.join(os.path.expanduser('~' + (user or '')), 'Pictures', 'A6000'))
-    if not os.path.isdir(folder):
-        os.makedirs(folder)
-        if owner:
-            os.chown(folder, *owner)
-    session = Session(folder, owner=owner)
+    folder = os.path.abspath(args.folder or os.path.expanduser('~/Pictures/A6000'))
+    os.makedirs(folder, exist_ok=True)
+    session = Session(folder)
     web = server(session, args.port)
     threading.Thread(target=session.loop, daemon=True).start()
     url = 'http://127.0.0.1:%d/' % args.port
     print('Photos are saved to %s\nOpen %s in Chrome or Safari. Stop with Ctrl-C.' % (folder, url), flush=True)
     if not args.no_browser and sys.platform == 'darwin':
-        subprocess.run((['sudo', '-u', user] if user else []) + ['open', url])
+        subprocess.run(['open', url])
     try:
         web.serve_forever()
     except KeyboardInterrupt:

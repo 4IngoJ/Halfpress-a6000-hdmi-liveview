@@ -85,14 +85,14 @@ This needs your backup and a camera that still starts and connects by USB.
 
 `a6000_remote.py` shows the HDMI picture and controls the camera over USB, with both cables connected at the same time. It does not change the firmware.
 
-> Tested only against a simulated camera so far, not yet on a real one.
+Tested on one real A6000 with a Mac with Apple silicon.
 
 1. Do the [setup](#setup-macos) above. You also need an HDMI capture card.
 2. On the camera, set **MENU → Setup → USB Connection** to **PC Remote**. Set it back to **Mass Storage** before you use `a6000_hdmi.py`.
-3. Connect HDMI (through the capture card) and USB, then run:
+3. Connect HDMI (through the capture card) and USB, close the menu on the camera, then run (without `sudo`):
 
    ```bash
-   sudo .venv/bin/python a6000_remote.py
+   .venv/bin/python a6000_remote.py
    ```
 
 4. The page opens in your browser. Allow it to use the camera; this is how it shows the capture card.
@@ -101,6 +101,7 @@ You can take photos (button or space bar), hold the focus, record movies, and ch
 
 - **Photos are saved on the Mac**, in full resolution, including RAW: `Pictures/A6000`, or `--folder DIR`. In PC Remote mode the A6000 sends photos to the computer, and it offers no setting for the memory card.
 - **Movies are recorded on the memory card** and are not copied to the Mac.
+- **Photos need the mode dial on a photo mode.** With the dial on Movie, the camera ignores the shutter button. Movies start in both positions.
 - The A6000 has no live picture over USB. Without a capture card the controls still work, but there is no preview.
 - While the program runs, macOS cannot use the camera for anything else. It may stop the system's photo import service (`ptpcamerad`), which macOS starts again by itself.
 - The page is only reachable from your own computer.

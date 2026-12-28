@@ -118,7 +118,7 @@ function setting(s, off) {
     select.disabled = off || !s.enabled
   } else {
     row.querySelector('output').textContent = s.text
-    for (const b of row.querySelectorAll('button')) b.disabled = off
+    for (const b of row.querySelectorAll('button')) b.disabled = off || !s.enabled
   }
 }
 $('shutter').onclick = () => act('shutter', {})

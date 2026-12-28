@@ -176,11 +176,26 @@ def test():
         assert 'no focus' in s.message and not any(cam.buttons.values())
         cam.focus_result = 2
 
-        # settings
+        # mode dial on Movie: say so instead of doing nothing
+        cam.props[0x500e][2] = 0x8051
+        s.poll()
+        assert 'mode dial' in rejected(s.run, 'shutter')
+        cam.props[0x500e][2] = 3
+        s.poll()
+
+        # settings: values without a name are not offered, except the current one
+        cam.props[0x5013][3] += [33591, 34134, 0x9999]
+        s.poll()
+        drive = {p['label']: p for p in s.state()['settings']}['Drive mode']['choices']
+        assert [33591, 'Bracket 0.3 EV, 3 photos'] in drive and [34134, 'Bracket 0.5 EV, 5 photos, one by one'] in drive
+        assert 0x9999 not in dict(drive)
         s.run('step', 0xd21e, 1)
         s.run('step', 0x5010, -1)
         assert cam.props[0xd21e][2] == 100 and cam.props[0x5010][2] == -300
         assert 'current mode' in rejected(s.run, 'set', 0xd211, 2)      # disabled by the camera
+        s.camera.props[a.RAM_PHOTOS] = 4, 1, 0x8001, []
+        assert 'transferred' in rejected(s.run, 'set', 0xd211, 2)
+        s.poll()
         rejected(s.run, 'set', 0x5004, 99)
         rejected(s.run, 'set', 0xd218, 1)
         rejected(s.run, 'step', 0x5004, 1)
