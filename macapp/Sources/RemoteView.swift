@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The page once the camera program runs; before that, what is going on.
+/// A page once the camera program runs; before that, what is going on.
 struct RemoteView: View {
     let model: AppModel
-    let compact: Bool
+    /// Which view of the page: "" is the whole app, "menu" the menu bar, "float" the self-view
+    var view = ""
 
     @Environment(\.openWindow) private var openWindow
 
@@ -17,12 +18,12 @@ struct RemoteView: View {
                 Button("Quit", action: quit)
             }
         } else if model.ready {
-            PageView(url: compact ? model.pageURL.appending(queryItems: [URLQueryItem(name: "menu", value: "1")]) : model.pageURL,
-                     framePort: model.server.port, state: model.pageState) { message in
-                model.handle(message) { openWindow(id: "main") }
+            PageView(url: view.isEmpty ? model.pageURL : model.pageURL.appending(queryItems: [URLQueryItem(name: "view", value: view)]),
+                     framePort: model.server.port, state: model.pageState) { message, window in
+                model.handle(message, in: window) { openWindow(id: "main") }
             }
         } else {
-            ProgressView("Starting ...")
+            ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

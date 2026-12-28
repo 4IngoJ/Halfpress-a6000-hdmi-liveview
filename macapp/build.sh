@@ -1,17 +1,19 @@
 #!/bin/sh
-# Builds macapp/build/A6000.app. Needs the .venv from the README's setup (or PYTHON=... with pyusb installed).
+# Builds macapp/build/Halfpress.app. SIGN="Apple Development" signs with your certificate, so macOS keeps the camera
+# permission when you build again. Needs the .venv from the README's setup (or PYTHON=... with pyusb installed).
 set -eu
 cd "$(dirname "$0")"
 python=${PYTHON:-../.venv/bin/python}
 usb=$("$python" -c 'import os, usb; print(os.path.dirname(usb.__file__))') ||
     { echo "pyusb not found. Do the setup in README.md first, or set PYTHON."; exit 1; }
 
-app=build/A6000.app
+app=build/Halfpress.app
 rm -rf build
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/lib" build/AppIcon.iconset
 cp Info.plist "$app/Contents/"
-cp ../a6000_remote.py ../remote.html tablet.html "$app/Contents/Resources/"
+cp ../a6000_remote.py tablet.html "$app/Contents/Resources/"
 cp -R "$usb" "$app/Contents/Resources/lib/"
+cp -R ../ui "$app/Contents/Resources/"
 [ -d ../guide ] && cp -R ../guide "$app/Contents/Resources/"   # your own camera pictures, if any
 find "$app" -name __pycache__ -exec rm -rf {} +
 
@@ -23,6 +25,6 @@ done
 iconutil -c icns build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 
 swiftc -O -swift-version 6 -default-isolation MainActor -enable-upcoming-feature NonisolatedNonsendingByDefault \
-    -parse-as-library -target "$(uname -m)-apple-macos15.0" Sources/*.swift -o "$app/Contents/MacOS/A6000"
-codesign --force --sign - "$app"
+    -parse-as-library -target "$(uname -m)-apple-macos15.0" Sources/*.swift -o "$app/Contents/MacOS/Halfpress"
+codesign --force --sign "${SIGN:--}" "$app"
 echo "Built $(pwd)/$app"

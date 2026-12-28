@@ -4,9 +4,9 @@ struct MenuView: View {
     let model: AppModel
 
     var body: some View {
-        RemoteView(model: model, compact: true)
-            .frame(width: 340, height: 760)
-            .background(Color.ink)
+        RemoteView(model: model, view: "menu")
+            .frame(width: 360, height: 652)
+            .background(.black)
             .preferredColorScheme(.dark)
     }
 }

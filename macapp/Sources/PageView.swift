@@ -6,7 +6,7 @@ struct PageView: NSViewRepresentable {
     let url: URL
     let framePort: UInt16
     let state: String
-    let onMessage: (String) -> Void
+    let onMessage: (Message, NSWindow?) -> Void
 
     func makeCoordinator() -> PageCoordinator {
         PageCoordinator(url: url, state: state, onMessage: onMessage)
@@ -19,7 +19,8 @@ struct PageView: NSViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "app")
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
-        view.underPageBackgroundColor = NSColor(Color.ink)
+        view.uiDelegate = context.coordinator
+        view.underPageBackgroundColor = .black
         view.load(URLRequest(url: url))
         return view
     }

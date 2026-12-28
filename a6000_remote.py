@@ -8,14 +8,21 @@ import http.server
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+import urllib.parse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SONY, PC_REMOTE = 0x054c, 0x094e                    # USB ids: Sony, A6000 in "PC Remote" mode
+JS = 'text/javascript; charset=utf-8'
+UI = {'index.html': 'text/html; charset=utf-8', 'style.css': 'text/css; charset=utf-8', 'app.js': JS, 'dial.js': JS,
+      'compose.js': JS, 'editor.js': JS}
+MEDIA = {'.jpg': 'image/jpeg', '.arw': 'image/x-sony-arw', '.mov': 'video/quicktime', '.mp4': 'video/mp4'}
 HINT = 'Set MENU > Setup > USB Connection to "PC Remote" and reconnect the USB cable.'
 
 # PTP operations
@@ -337,7 +344,12 @@ def find():
     import usb.core
     dev = usb.core.find(idVendor=SONY, idProduct=PC_REMOTE)
     if dev:
-        return Camera(Usb(dev))
+        try:
+            return Camera(Usb(dev))
+        except usb.core.USBError as e:
+            if e.errno in (13, 16):                 # no access, busy
+                raise Rejected('Another program is using the camera. Quit it, and the camera connects by itself.')
+            raise
     raise Rejected('The camera is in the wrong USB mode. ' + HINT if usb.core.find(idVendor=SONY)
                    else 'No camera found. Is it switched on and connected by USB? ' + HINT)
 
@@ -345,19 +357,55 @@ def find():
 # ---------------------------------------------------------------- session: connect, poll, save photos
 
 class Session:
-    def __init__(self, folder, connect=find):
+    def __init__(self, folder, support=None, connect=find):
         self.folder, self.connect = folder, connect
-        self.lock, self.camera = threading.Lock(), None
+        self.lock, self.camera, self.previews, self.keeping = threading.Lock(), None, None, threading.Lock()
+        self.few = threading.Semaphore(4)
+        self.support, self.saved, self.version = support, {}, 1     # what the page keeps: looks, styles, tools
+        if support:
+            os.makedirs(os.path.join(support, 'luts'), exist_ok=True)
+            try:
+                with open(os.path.join(support, 'settings.json'), encoding='utf-8') as f:
+                    self.saved = {k: v for k, v in json.load(f).items() if isinstance(v, (dict, list, str, int, float))}
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError, AttributeError) as e:      # keep the unreadable file for a look, start fresh
+                print('Settings cannot be read: %s' % e, file=sys.stderr)
+                os.replace(os.path.join(support, 'settings.json'), os.path.join(support, 'settings-broken.json'))
+        chosen = self.saved.get('folder')
+        if folder is None:
+            self.folder = chosen if isinstance(chosen, str) and os.path.isdir(chosen) else os.path.expanduser('~/Pictures/A6000')
+            os.makedirs(self.folder, exist_ok=True)
         self.unsaved, self.files, self.message = [], [], 'Looking for the camera ...'
+        self.left, self.every, self.due = 0, 0, 0       # interval shooting: photos left, seconds between, next one
 
     def state(self):
         cam = self.camera
         if not cam:
-            return {'connected': False, 'message': self.message, 'files': self.files, 'folder': self.folder}
-        return {'connected': True, 'message': self.message, 'files': self.files, 'folder': self.folder,
+            return {'connected': False, 'message': self.message, 'files': self.files, 'folder': self.folder, 'stored': self.version}
+        return {'connected': True, 'message': self.message, 'files': self.files, 'folder': self.folder, 'stored': self.version,
                 'settings': cam.settings(), 'battery': cam.value(BATTERY, -1),
                 'mode': MODES.get(cam.value(EXPOSURE_MODE), 'Scene'), 'recording': cam.value(RECORDING) == 1,
-                'focus': cam.value(FOCUS_STATE), 'waiting': cam.value(RAM_PHOTOS) > 0}
+                'focus': cam.value(FOCUS_STATE), 'waiting': cam.value(RAM_PHOTOS) > 0,
+                'interval': {'left': self.left, 'every': self.every, 'next': max(0, round(self.due - time.monotonic()))}}
+
+    def interval(self, count, every):
+        """Take `count` photos, one every `every` seconds; 0 stops."""
+        if type(count) is not int or type(every) is not int or not 0 <= count <= 9999 or not 2 <= every <= 3600:
+            raise Rejected('Interval shooting takes up to 9999 photos, 2 seconds to 1 hour apart.')
+        if count and not self.camera:
+            raise Rejected('No camera connected.')
+        self.left, self.every, self.due = count, every, time.monotonic()
+
+    def tick(self):
+        """The next photo of an interval, if it is time."""
+        if self.left and self.camera and time.monotonic() >= self.due:
+            self.due += self.every * max(1, (time.monotonic() - self.due) // self.every)    # never catch up in a burst
+            try:
+                self.run('shutter')
+                self.left -= 1
+            except Rejected as e:
+                self.left, self.message = 0, 'Interval shooting stopped. %s' % e
 
     def drop(self, error):
         if self.camera:
@@ -433,9 +481,103 @@ class Session:
         print('Saved %s (%.1f MB)' % (path, len(data) / 1e6), flush=True)
         return name
 
+    def keep(self, changes):
+        """Keep settings of the page across restarts; None removes one."""
+        if not isinstance(changes, dict):
+            raise ValueError
+        with self.keeping:
+            saved = {k: v for k, v in {**self.saved, **changes}.items() if v is not None}
+            if self.support:
+                target = os.path.join(self.support, 'settings.json')
+                try:
+                    with open(target + '.part', 'w', encoding='utf-8') as f:
+                        json.dump(saved, f, ensure_ascii=False, indent=1)
+                    os.replace(target + '.part', target)
+                except OSError as e:
+                    raise Rejected('The settings cannot be saved: %s' % e.strerror)
+            self.saved, self.version = saved, self.version + 1
+
+    def move(self, folder):
+        """Save photos somewhere else from now on. Files that are there already stay where they are."""
+        if not isinstance(folder, str) or not os.path.isabs(folder) or not os.path.isdir(folder):
+            raise Rejected('This folder does not exist.')
+        if not os.access(folder, os.W_OK):
+            raise Rejected('This folder cannot be written to. Choose another one.')
+        self.keep({'folder': folder})
+        self.folder = folder
+
+    def add(self, name, data, lut):
+        """An edited picture into the photo folder, or a LUT into the app's own. -> the name it got"""
+        stem, ending = os.path.splitext(os.path.basename(name))
+        stem = re.sub(r'[^\w .()+-]', '_', stem).strip(' .')[:100]
+        if not stem or ending.lower() != ('.cube' if lut else '.jpg'):
+            raise ValueError
+        if lut:
+            if not re.search(rb'^\s*LUT_[13]D_SIZE\s+\d+', data, re.M):
+                raise Rejected('%s is not a .cube LUT.' % name)
+            folder = os.path.join(self.support, 'luts') if self.support else None
+            if not folder:
+                raise Rejected('LUTs cannot be saved here.')
+        else:
+            if data[:3] != b'\xff\xd8\xff':
+                raise ValueError
+            folder = self.folder
+        for n in range(1, 10000):
+            path = os.path.join(folder, stem + (' %d' % n if n > 1 else '') + ending.lower())
+            try:
+                with open(path, 'xb') as f:         # never overwrites
+                    f.write(data)
+                return os.path.basename(path)
+            except FileExistsError:
+                continue
+            except OSError as e:
+                raise Rejected('%s cannot be saved: %s' % (os.path.basename(path), e.strerror))
+        raise Rejected('Too many files are called %s.' % stem)
+
+    def luts(self):
+        folder = self.support and os.path.join(self.support, 'luts')
+        return sorted(n for n in os.listdir(folder) if n.endswith('.cube') and not n.startswith('.')) if folder else []
+
+    def path(self, name):
+        """A photo or movie in the folder -> its path, or None for anything else"""
+        path = os.path.join(self.folder, name)
+        if name == os.path.basename(name) and not name.startswith('.') and \
+                os.path.splitext(name)[1].lower() in MEDIA and os.path.isfile(path):
+            return path
+
+    def library(self):
+        out = []
+        with os.scandir(self.folder) as entries:
+            for e in entries:
+                if not self.path(e.name):
+                    continue
+                out.append({'name': e.name, 'size': e.stat().st_size, 'time': e.stat().st_mtime})
+        return sorted(out, key=lambda f: (-f['time'], f['name']))
+
+    def preview(self, name, size):
+        """A smaller JPEG of a photo, also of a RAW file. macOS makes it; elsewhere the original has to do."""
+        source = self.path(name)
+        if not source or not os.path.splitext(name)[1].lower() in ('.jpg', '.arw'):
+            raise FileNotFoundError
+        if sys.platform != 'darwin':
+            return source
+        if not self.previews:
+            self.previews = tempfile.mkdtemp(prefix='a6000-')
+        small = os.path.join(self.previews, '%d-%d-%s.jpg' % (size, os.stat(source).st_mtime_ns, name))
+        if not os.path.exists(small):
+            part = '%s.%d.jpg' % (small, threading.get_ident())
+            with self.few:                          # a full library asks for many at once
+                done = subprocess.run(['sips', '-s', 'format', 'jpeg', '-Z', str(size), source, '--out', part],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+            if done.returncode or not os.path.exists(part):
+                raise FileNotFoundError
+            os.replace(part, small)
+        return small
+
     def loop(self):
         while True:
             self.poll()
+            self.tick()
             time.sleep(0.3 if self.camera else 2)
 
     def close(self):
@@ -443,14 +585,32 @@ class Session:
             if self.camera:
                 self.camera.close()
                 self.camera = None
+        if self.previews:
+            shutil.rmtree(self.previews, ignore_errors=True)
 
 
 # ---------------------------------------------------------------- web page
 
 def server(session, port):
-    actions = {'shutter': lambda q: ('shutter',), 'focus': lambda q: ('focus', q['on'] is True),
-               'movie': lambda q: ('movie', q['on'] is True), 'set': lambda q: ('set', q['code'], q['value']),
-               'step': lambda q: ('step', q['code'], q['direction'])}
+    camera = {'shutter': lambda q: ('shutter',), 'focus': lambda q: ('focus', q['on'] is True),
+              'movie': lambda q: ('movie', q['on'] is True), 'set': lambda q: ('set', q['code'], q['value']),
+              'step': lambda q: ('step', q['code'], q['direction'])}
+
+    def reveal(name):
+        path = session.path(name)
+        if not path:
+            raise Rejected('This file is not there any more.')
+        if sys.platform == 'darwin':
+            subprocess.run(['open', '-R', path])
+
+    def drop(name):
+        if name not in session.luts():
+            raise Rejected('This LUT is not there any more.')
+        os.remove(os.path.join(session.support, 'luts', name))
+
+    actions = {**{name: lambda q, call=call: session.run(*call(q)) for name, call in camera.items()},
+               'interval': lambda q: session.interval(q['count'], q['every']), 'reveal': lambda q: reveal(str(q['name'])),
+               'store': lambda q: session.keep(q), 'folder': lambda q: session.move(q['path']), 'droplut': lambda q: drop(str(q['name']))}
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def answer(self, status, body, kind='application/json'):
@@ -461,6 +621,31 @@ def server(session, port):
                 self.send_header(*header)
             self.end_headers()
             self.wfile.write(body)
+
+        def file(self, path):
+            """A whole file or the part asked for; Safari plays movies only in parts."""
+            size, kind = os.path.getsize(path), MEDIA[os.path.splitext(path)[1].lower()]
+            part = re.fullmatch(r'bytes=(\d+)-(\d*)', self.headers.get('Range', ''))
+            start = int(part[1]) if part else 0
+            end = min(int(part[2]) if part and part[2] else size - 1, size - 1)
+            if part and start > end:
+                return self.answer(416, {'error': 'no such part'})
+            self.send_response(206 if part else 200)
+            self.send_header('Content-Type', kind)
+            self.send_header('Content-Length', str(end - start + 1))
+            self.send_header('Accept-Ranges', 'bytes')
+            if part:
+                self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, end, size))
+            self.end_headers()
+            with open(path, 'rb') as f:
+                f.seek(start)
+                left = end - start + 1
+                while left > 0 and (data := f.read(min(left, 1 << 18))):
+                    try:
+                        self.wfile.write(data)
+                    except (BrokenPipeError, ConnectionResetError):
+                        return                      # the player jumped somewhere else
+                    left -= len(data)
 
         def local(self):
             """Other web sites must not be able to use the camera through the browser."""
@@ -473,22 +658,35 @@ def server(session, port):
         def do_GET(self):
             if not self.local():
                 return
-            if self.path.partition('?')[0] == '/':
-                with open(os.path.join(ROOT, 'remote.html'), 'rb') as f:
-                    self.answer(200, f.read(), 'text/html; charset=utf-8')
+            path, _, query = self.path.partition('?')
+            path = urllib.parse.unquote(path)
+            if path == '/' or path.startswith('/ui/') and path[4:] in UI:
+                name = path[4:] or 'index.html'
+                with open(os.path.join(ROOT, 'ui', name), 'rb') as f:
+                    self.answer(200, f.read(), UI[name])
+            elif path.startswith('/media/') or path.startswith('/preview/'):
+                if self.headers.get('Sec-Fetch-Site', 'none') not in ('none', 'same-origin'):
+                    return self.answer(403, {'error': 'forbidden'})     # other sites must not embed the photos
+                _, kind, name = path.split('/', 2)
+                try:
+                    if kind == 'media':
+                        self.file(session.path(name))
+                    else:
+                        with open(session.preview(name, 2400 if query == 'large' else 560), 'rb') as f:
+                            self.answer(200, f.read(), 'image/jpeg')
+                except (OSError, TypeError, subprocess.TimeoutExpired):
+                    self.answer(404, {'error': 'not found'})
+            elif path == '/api/store':
+                self.answer(200, {'saved': session.saved, 'luts': session.luts()})
+            elif path.startswith('/lut/') and path[5:] in session.luts():
+                with open(os.path.join(session.support, 'luts', path[5:]), 'rb') as f:
+                    self.answer(200, f.read(), 'text/plain; charset=utf-8')
+            elif path == '/api/library':
+                self.answer(200, session.library())
             elif self.path in ('/guide/camera.png', '/guide/ports.png', '/guide/dial.png'):   # optional, not in git
                 try:
                     with open(ROOT + self.path, 'rb') as f:
                         self.answer(200, f.read(), 'image/png')
-                except FileNotFoundError:
-                    self.answer(404, {'error': 'not found'})
-            elif self.path.startswith('/photo/'):        # playback: only JPEGs this run has saved
-                name = self.path.removeprefix('/photo/')
-                try:
-                    if name not in session.files or not name.lower().endswith('.jpg'):
-                        raise FileNotFoundError
-                    with open(os.path.join(session.folder, name), 'rb') as f:
-                        self.answer(200, f.read(), 'image/jpeg')
                 except FileNotFoundError:
                     self.answer(404, {'error': 'not found'})
             elif self.path == '/api/state':
@@ -503,22 +701,30 @@ def server(session, port):
             if not self.local():
                 return
             try:
-                if self.headers.get('Content-Type') != 'application/json':
+                kind, size = self.headers.get('Content-Type'), int(self.headers.get('Content-Length', 0))
+                if kind in ('image/jpeg', 'application/x-cube') and self.path.startswith('/api/add?'):
+                    if not 0 < size <= 80 << 20:
+                        raise ValueError
+                    name = urllib.parse.unquote(self.path.partition('?')[2])
+                    return self.answer(200, {'name': session.add(name, self.rfile.read(size), kind != 'image/jpeg')})
+                if kind != 'application/json' or not 0 <= size <= 4 << 20:
                     raise ValueError
-                query = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', 0)), 1000)))
-                call = actions[self.path.removeprefix('/api/')](query)
-            except (KeyError, TypeError, ValueError):
-                return self.answer(400, {'error': 'bad request'})
-            try:
-                session.run(*call)
+                query = json.loads(self.rfile.read(size))
+                action = actions[self.path.removeprefix('/api/')]
+                action(query)
                 self.answer(200, session.state())
+            except (KeyError, TypeError, ValueError):
+                self.answer(400, {'error': 'bad request'})
             except Rejected as e:
                 self.answer(409, {'error': str(e)})
 
         def log_message(self, *args):
             pass
 
-    return http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    class Server(http.server.ThreadingHTTPServer):
+        request_queue_size = 64                     # a page of thumbnails arrives at once
+
+    return Server(('127.0.0.1', port), Handler)
 
 
 def main():
@@ -537,9 +743,12 @@ def main():
     paths = [None, '/opt/homebrew/lib/libusb-1.0.dylib', '/usr/local/lib/libusb-1.0.dylib']
     if not any(libusb.get_backend(find_library=p and (lambda _, p=p: p)) for p in paths):
         sys.exit('libusb is missing, see "Setup" in README.md')
-    folder = os.path.abspath(args.folder or os.path.expanduser('~/Pictures/A6000'))
-    os.makedirs(folder, exist_ok=True)
-    session = Session(folder)
+    folder = args.folder and os.path.abspath(args.folder)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    support = os.path.expanduser('~/Library/Application Support/Halfpress' if sys.platform == 'darwin' else '~/.config/halfpress')
+    session = Session(folder, support)
+    folder = session.folder
     web = server(session, args.port)
     threading.Thread(target=session.loop, daemon=True).start()
     url = 'http://127.0.0.1:%d/' % args.port

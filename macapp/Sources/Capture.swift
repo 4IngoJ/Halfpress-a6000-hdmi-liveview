@@ -6,6 +6,8 @@ import Synchronization
 nonisolated final class Capture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let latest = Mutex<Frame?>(nil)
     private let failure = Mutex("Looking for the capture card ...")
+    private let current = Mutex(Picture())
+    let recorder = Recorder()
     private let queue = DispatchQueue(label: "capture")
     private let testPattern = ProcessInfo.processInfo.environment["A6000_TEST_PATTERN"] != nil
 
@@ -16,9 +18,12 @@ nonisolated final class Capture: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var lastStart: ContinuousClock.Instant?
     private var timer: DispatchSourceTimer?
     private var count = 0
+    private var countBefore = 0
 
     /// Why there is no picture
     var problem: String { failure.withLock { $0 } }
+
+    var picture: Picture { current.withLock { $0 } }
 
     /// The newest picture; asking keeps the capture card running
     func frame() -> Frame? {
@@ -26,6 +31,11 @@ nonisolated final class Capture: NSObject, AVCaptureVideoDataOutputSampleBufferD
         queue.async { self.wake() }
         guard let frame = latest.withLock({ $0 }), frame.age < 2 else { return nil }
         return frame
+    }
+
+    /// Another card was picked: open it with the next question for a picture
+    func restart() {
+        queue.async { self.close() }
     }
 
     private func wake() {
@@ -45,7 +55,8 @@ nonisolated final class Capture: NSObject, AVCaptureVideoDataOutputSampleBufferD
             return report("Camera access is off. Turn it on in System Settings > Privacy & Security > Camera, then open the app again.")
         }
         let devices = AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .video, position: .unspecified).devices
-        guard let device = devices.first(where: {
+        let picked = UserDefaults.standard.string(forKey: "card")
+        guard let device = devices.first(where: { $0.uniqueID == picked }) ?? devices.first(where: {
             $0.localizedName.range(of: "hdmi|capture|cam link|usb.?video|usb3", options: [.regularExpression, .caseInsensitive]) != nil
         }) else {
             return report("No HDMI capture card found. Connect it.")
@@ -65,6 +76,7 @@ nonisolated final class Capture: NSObject, AVCaptureVideoDataOutputSampleBufferD
         session.startRunning()
         self.session = session
         self.device = device
+        current.withLock { $0 = Picture(name: device.localizedName, id: device.uniqueID) }
         report("Waiting for the picture from the capture card ...")
 
         let timer = DispatchSource.makeTimerSource(queue: queue)
@@ -76,14 +88,24 @@ nonisolated final class Capture: NSObject, AVCaptureVideoDataOutputSampleBufferD
 
     /// Stops the card when nobody looks, and lets it be found again after it was unplugged
     private func check() {
-        let idle = lastAsked.duration(to: .now) > .seconds(3)
+        let frames = count - countBefore
+        countBefore = count
+        current.withLock { $0.fps = frames }
+        let idle = lastAsked.duration(to: .now) > .seconds(3) && !recorder.active
         guard idle || device?.isConnected != true else { return }
+        close()
+    }
+
+    private func close() {
+        recorder.stop()
         session?.stopRunning()
         session = nil
         device = nil
         timer?.cancel()
         timer = nil
         latest.withLock { $0 = nil }
+        current.withLock { $0 = Picture() }
+        lastStart = nil
     }
 
     private func report(_ text: String) {
@@ -96,5 +118,9 @@ nonisolated final class Capture: NSObject, AVCaptureVideoDataOutputSampleBufferD
         let frame = Frame(image: CIImage(cvPixelBuffer: buffer), number: count,
                           time: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
         latest.withLock { $0 = frame }
+        if count % 25 == 1 {
+            current.withLock { ($0.width, $0.height) = (CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer)) }
+        }
+        recorder.add(video: sampleBuffer)
     }
 }

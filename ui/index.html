@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="dark">
+<title>Halfpress</title>
+<link rel="stylesheet" href="/ui/style.css">
+<body data-view="live">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 5.5h16v13H4zM9.3 5.5v13M14.7 5.5v13M4 9.8h16M4 14.2h16"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 3v14h14M3 7h14v14"/></symbol>
+  <symbol id="i-histogram" viewBox="0 0 24 24"><path d="M5 19v-4M9 19v-9M13 19V5M17 19v-7M21 19v-3"/></symbol>
+  <symbol id="i-peaking" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-zebra" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m6.5 17.5 11-11M10 19.6 19.6 10M4.4 14 14 4.4"/></symbol>
+  <symbol id="i-mirror" viewBox="0 0 24 24"><path d="M12 4v16M8.5 8 4 16.5h4.5zM15.5 8l4.5 8.5h-4.5z"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4.5 4.5M8.7 11h4.6M11 8.7v4.6"/></symbol>
+  <symbol id="i-clean" viewBox="0 0 24 24"><path d="M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4"/></symbol>
+  <symbol id="i-float" viewBox="0 0 24 24"><path d="M20 11V6H4v12h7"/><rect x="13.5" y="13.5" width="7.5" height="5.5" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></symbol>
+  <symbol id="i-looks" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><circle cx="8.7" cy="14.5" r="5"/><circle cx="15.3" cy="14.5" r="5"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M10 3h4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5 4.5 9l4 4M5 9h9a5 5 0 0 1 0 10h-3.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.5 12.5 4 4 9-9.5"/></symbol>
+</svg>
+
+<header id="top">
+  <nav id="nav" class="glass" aria-label="Sections">
+    <button data-go="live">Live</button>
+    <button data-go="library">Library</button>
+    <button data-go="prompter" class="appOnly">Prompter</button>
+    <button data-go="settings">Settings</button>
+  </nav>
+  <button id="status" class="glass"><i></i><span id="statusText">Looking for the camera</span><span id="battery" hidden></span></button>
+</header>
+
+<main id="live" data-page="live" aria-label="Live picture">
+  <div id="view">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="frame" role="img" aria-label="Live picture from the camera" hidden></canvas>
+    <canvas id="marks" aria-hidden="true" width="640" height="360"></canvas>
+  </div>
+  <p id="hint"></p>
+  <div id="brackets" aria-hidden="true"></div>
+  <output id="countdown" aria-live="assertive" hidden></output>
+  <canvas id="histogram" class="glass" width="192" height="72" role="img" aria-label="Brightness histogram" hidden></canvas>
+
+  <div id="tools" class="glass" role="toolbar" aria-label="View tools" aria-orientation="vertical">
+    <button data-tool="grid" title="Grid (G)" aria-label="Grid"><svg><use href="#i-grid"/></svg></button>
+    <button id="crop" title="Crop guide (C)" aria-label="Crop guide"><svg><use href="#i-crop"/></svg><span id="cropText"></span></button>
+    <button data-tool="histogram" title="Histogram (H)" aria-label="Histogram"><svg><use href="#i-histogram"/></svg></button>
+    <button data-tool="peaking" title="Focus peaking, marks what is sharp (P)" aria-label="Focus peaking"><svg><use href="#i-peaking"/></svg></button>
+    <button data-tool="zebra" title="Zebra, stripes on what is too bright (Z)" aria-label="Zebra"><svg><use href="#i-zebra"/></svg></button>
+    <button data-tool="mirror" title="Mirror this view (X)" aria-label="Mirror this view"><svg><use href="#i-mirror"/></svg></button>
+    <button id="zoom" title="Magnify, then drag to move (+ and -)" aria-label="Magnify"><svg><use href="#i-zoom"/></svg><span id="zoomText"></span></button>
+    <hr>
+    <button id="selfView" class="appOnly" title="Floating self-view, stays above other apps (V)" aria-label="Floating self-view"><svg><use href="#i-float"/></svg></button>
+    <button id="clean" title="Picture only (D)" aria-label="Picture only"><svg><use href="#i-clean"/></svg></button>
+  </div>
+
+  <footer id="dock" class="glass" aria-label="Camera controls">
+    <div id="dialBox" hidden>
+      <canvas id="dial" role="slider" tabindex="0" aria-label="Shutter"></canvas>
+      <span id="dialNote" hidden><i></i><span id="dialNoteText"></span></span>
+    </div>
+    <div id="row">
+      <div id="values" role="group" aria-label="Exposure">
+        <button data-code="53773" title="Shutter (1)" aria-expanded="false">–</button>
+        <button data-code="20487" title="Aperture (2)" aria-expanded="false">–</button>
+        <button data-code="53790" title="ISO (3)" aria-expanded="false">–</button>
+        <button data-code="20496" title="Exposure compensation (4)" aria-expanded="false">–</button>
+      </div>
+      <div id="release">
+        <button id="focus" title="Hold to focus (A)" aria-label="Autofocus, hold">AF</button>
+        <button id="shutter" title="Take photo (Space)" aria-label="Take photo"><i></i></button>
+        <button id="record" title="Record (R)" aria-label="Record"><i></i></button>
+      </div>
+      <div id="more">
+        <select data-setting="20485" aria-label="White balance" title="White balance"></select>
+        <select data-setting="20490" aria-label="Focus mode" title="Focus mode"></select>
+        <button class="icon" popovertarget="capture" title="Timer, interval, recording (T)" aria-label="Timer, interval and recording"><svg><use href="#i-timer"/></svg></button>
+        <button class="icon" popovertarget="looks" title="Looks (L)" aria-label="Looks"><svg><use href="#i-looks"/></svg></button>
+        <button class="icon" popovertarget="camera" title="All camera settings (F)" aria-label="All camera settings"><svg><use href="#i-sliders"/></svg></button>
+      </div>
+    </div>
+  </footer>
+
+  <section id="guide" aria-labelledby="guideTitle" hidden>
+    <div>
+      <h1 id="guideTitle">Connect your A6000</h1>
+      <p class="soft">Two cables, one setting. Each step ticks itself off.</p>
+      <ol>
+        <li id="stepHdmi"><i><svg><use href="#i-check"/></svg></i><span><b>HDMI to the capture card</b>Lower port behind the flap on the left side.</span></li>
+        <li id="stepUsb"><i><svg><use href="#i-check"/></svg></i><span><b>USB to this Mac</b>Upper port behind the same flap.</span></li>
+        <li id="stepMode"><i><svg><use href="#i-check"/></svg></i><span><b>USB Connection: PC Remote</b>On the camera under MENU, Setup. Then plug USB in again.</span></li>
+        <li id="stepMenu"><i><svg><use href="#i-check"/></svg></i><span><b>Close the camera menu</b>Turn the mode dial off Movie if you want to take photos.</span></li>
+      </ol>
+      <button id="hideGuide" class="white">Show live picture</button>
+    </div>
+    <figure>
+      <img src="/guide/camera.png" alt="An A6000 from behind, flap open on its left side, USB cable in the upper port" onerror="this.remove()">
+      <img src="/guide/ports.png" alt="The left side of the A6000: micro USB above micro HDMI" onerror="this.remove()">
+      <img src="/guide/dial.png" alt="The mode dial on top of the camera" onerror="this.remove()">
+    </figure>
+  </section>
+
+  <section id="quick" aria-label="Quick actions">
+    <button id="quickTablet" role="switch"><span>Teleprompter tablet</span><i></i></button>
+    <button id="quickSelf" role="switch"><span>Floating self-view</span><i></i></button>
+    <button id="quickPlay"><span id="quickPlayText">Start the script</span><kbd>⌃⌥P</kbd></button>
+    <div><button id="open" class="white">Open Halfpress</button><button id="quit">Quit</button></div>
+  </section>
+</main>
+
+<div id="recPill" class="glass" role="status" hidden><i></i><time id="recTime">0:00</time><canvas id="level" width="88" height="32" aria-hidden="true"></canvas></div>
+<div id="toast" class="glass" role="status" hidden></div>
+
+<section id="capture" class="panel glass" popover aria-label="Timer, interval and recording">
+  <div class="line"><span>Countdown</span><div class="segment" id="timer"></div></div>
+  <form id="interval">
+    <div class="line"><span>Interval</span><span class="fields"><input id="count" type="number" min="1" max="9999" value="30" aria-label="Number of photos"> photos, every <input id="every" type="number" min="2" max="3600" value="10" aria-label="Seconds between photos"> s</span></div>
+    <div class="line"><span id="intervalText" class="soft"></span><button id="intervalStart">Start</button></div>
+  </form>
+  <div class="line appOnly"><span>Record to</span><div class="segment" id="recordTo"></div></div>
+  <div class="line appOnly"><label for="microphone">Microphone</label><select id="microphone"></select></div>
+</section>
+
+<section id="looks" class="panel glass" popover aria-label="Looks">
+  <div id="lookList"></div>
+  <p id="noLooks" class="soft">A look keeps every camera setting, from shutter to white balance. Save one for daylight and one for the evening, and switch with a click.</p>
+  <form id="saveLook" class="line"><input id="lookName" placeholder="Name, for example Evening" aria-label="Name of the look" maxlength="40" required autocomplete="off"><button class="white">Save</button></form>
+</section>
+
+<section id="camera" class="panel glass" popover aria-label="All camera settings">
+  <div id="settingRows"></div>
+  <p id="noSettings" class="soft">Connect the camera by USB to change its settings.</p>
+</section>
+
+<main id="library" data-page="library" aria-label="Library" hidden>
+  <div id="shelf"></div>
+  <div id="noFiles" class="empty"><h1>Nothing here yet</h1><p class="soft">Photos and recordings land here as soon as they are saved.</p><button data-go="live" class="white">Go to Live</button></div>
+</main>
+<dialog id="viewer" aria-label="Photo or movie">
+  <div id="stage"></div>
+  <button id="older" class="icon glass" aria-label="Older"><svg><use href="#i-next"/></svg></button>
+  <button id="newer" class="icon glass" aria-label="Newer"><svg><use href="#i-back"/></svg></button>
+  <div id="viewerBar" class="glass"><span id="viewerName"></span><span id="viewerInfo" class="soft"></span>
+    <button id="editPhoto" class="white">Edit</button><button id="reveal">Show in Finder</button><button id="trash" class="appOnly">Move to Trash</button>
+    <button id="closeViewer" class="icon" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+</dialog>
+
+<main id="editor" data-page="editor" aria-label="Editor" hidden>
+  <div id="sheet"><div id="paper">
+    <canvas id="picture" role="img" aria-label="The picture as it will be saved"></canvas>
+    <div id="held" hidden></div><i id="midX" hidden></i><i id="midY" hidden></i>
+  </div></div>
+  <aside>
+    <div class="segment wide" id="tab"></div>
+    <section data-tab="style">
+      <div id="styles" class="tiles"></div>
+      <form id="saveStyle" class="line"><input id="styleName" placeholder="Save this as ..." aria-label="Name of the style" maxlength="40" required autocomplete="off"><button class="white">Save style</button></form>
+      <small class="soft">A style keeps frame, LUT, colours, format and text.</small>
+    </section>
+    <section data-tab="colour">
+      <div id="luts" class="tiles"></div>
+      <button id="addLut">Add LUT files (.cube)</button><input id="lutFile" type="file" accept=".cube" multiple hidden>
+      <div id="strength"></div><div id="adjust"></div>
+    </section>
+    <section data-tab="frame">
+      <h3>Format</h3><div class="segment wide" id="format"></div>
+      <div id="fitRow"><div class="segment wide" id="fit"></div></div>
+      <div id="zoomRow"></div>
+      <h3>Frame</h3><div class="segment wide" id="frameKind"></div>
+      <div id="widthRow"></div><div id="papers" class="swatches"></div>
+      <button id="standard" role="switch"><span><b>Standard frame</b><small id="standardText"></small></span><i></i></button>
+    </section>
+    <section data-tab="text">
+      <div id="textList"></div>
+      <p id="noText" class="soft">Put a headline, a date or your handle on the picture, then drag it into place.</p>
+      <button id="addText">Add text</button>
+      <div id="textEdit">
+        <textarea id="words" rows="3" aria-label="Text"></textarea>
+        <div class="line"><label for="font">Font</label><select id="font"></select></div>
+        <div id="textSize"></div><div class="segment wide" id="align"></div><div id="inks" class="swatches"></div>
+        <button id="plate" role="switch"><span><b>Box behind the text</b></span><i></i></button>
+        <button id="dropText">Delete text</button>
+      </div>
+    </section>
+  </aside>
+  <footer id="editBar" class="glass">
+    <button id="backToLibrary" class="icon" aria-label="Back to the library" title="Back to the library"><svg><use href="#i-back"/></svg></button>
+    <button id="undo" class="icon" aria-label="Undo" title="Undo (⌘Z)"><svg><use href="#i-undo"/></svg></button>
+    <button id="compare" title="Hold to see the original">Compare</button>
+    <span id="pixels" class="soft"></span><div class="segment" id="sizeKind" role="group" aria-label="Size in pixels"></div>
+    <button id="savePicture" class="white" title="Save as a new file (⌘S)">Save picture</button>
+  </footer>
+</main>
+
+<main id="prompter" data-page="prompter" aria-label="Prompter" hidden>
+  <textarea id="script" aria-label="Script" placeholder="Write or paste what you want to say." spellcheck="true"></textarea>
+  <aside>
+    <section>
+      <div class="segment wide" id="show"></div>
+      <label class="slide"><span>Speed</span><output id="speedText"></output><input id="speed" type="range" min="60" max="260" step="5"></label>
+      <label class="slide"><span>Text size</span><output id="sizeText"></output><input id="size" type="range" min="3" max="14" step="0.5"></label>
+    </section>
+    <section>
+      <button id="tablet" role="switch"><span><b>Tablet</b><small id="tabletStatus" role="status"></small></span><i></i></button>
+      <button id="displayWindow" role="switch"><span><b>Window</b><small>For a second screen</small></span><i></i></button>
+    </section>
+    <section>
+      <div class="trio">
+        <button id="mirrorH">Flip left-right</button><button id="mirrorV">Flip up-down</button><button id="rotate">Turn 0°</button>
+      </div>
+      <small class="soft">A teleprompter glass needs the picture flipped left-right.</small>
+    </section>
+  </aside>
+  <footer id="transport">
+    <button id="play" class="white round" aria-label="Start the script"><svg><use id="playIcon" href="#i-play"/></svg></button>
+    <canvas id="progress" role="slider" tabindex="0" aria-label="Position in the script" aria-valuemin="0" aria-valuemax="100"></canvas>
+    <time id="remaining"></time>
+  </footer>
+</main>
+
+<main id="settings" data-page="settings" aria-label="Settings" hidden>
+  <div>
+    <h2>Camera</h2>
+    <dl>
+      <div><dt>Connection</dt><dd><span id="setCamera"></span><button id="showGuide">Connection guide</button></dd></div>
+      <div><dt><label for="card">Capture card</label></dt><dd><small id="cardInfo" class="soft"></small><select id="card"></select></dd></div>
+      <div><dt>Lights at home</dt><dd><small class="soft">Marks shutter speeds that do not flicker</small><span class="segment" id="mains"></span></dd></div>
+      <div><dt>Save photos to</dt><dd><span id="folder"></span><button id="chooseFolder" class="appOnly">Change</button></dd></div>
+      <div class="appOnly"><dt id="loginLabel">Open at login</dt><dd><button id="login" role="switch" aria-labelledby="loginLabel"><i></i></button></dd></div>
+    </dl>
+    <h2>In video calls</h2>
+    <p>Pick <b id="cardName">the capture card</b> as the camera in Zoom, Teams or OBS. Exposure and white balance from here show up there at once. Grid, mirror and the other view tools stay in this app.</p>
+    <h2>Keys</h2>
+    <dl class="keys">
+      <div><dt>Photo, record</dt><dd><kbd>Space</kbd><kbd>R</kbd></dd></div>
+      <div><dt>Focus, held</dt><dd><kbd>A</kbd></dd></div>
+      <div><dt>Shutter, aperture, ISO, exposure</dt><dd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dd></div>
+      <div><dt>Turn the dial</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div>
+      <div><dt>Timer, looks, all settings</dt><dd><kbd>T</kbd><kbd>L</kbd><kbd>F</kbd></dd></div>
+      <div><dt>Picture only</dt><dd><kbd>D</kbd></dd></div>
+      <div class="appOnly"><dt>From any app: photo, record, script, self-view</dt><dd><kbd>⌃⌥C</kbd><kbd>⌃⌥R</kbd><kbd>⌃⌥P</kbd><kbd>⌃⌥V</kbd></dd></div>
+    </dl>
+  </div>
+</main>
+
+<script src="/ui/dial.js"></script>
+<script src="/ui/compose.js"></script>
+<script src="/ui/app.js"></script>
+<script src="/ui/editor.js"></script>
+</body>
+</html>

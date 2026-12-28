@@ -5,12 +5,12 @@ struct MenuLabel: View {
     let model: AppModel
 
     var body: some View {
-        if model.camera.recording == true {
-            Label("A6000, recording", systemImage: "record.circle.fill").labelStyle(.iconOnly)
+        if model.isRecording {
+            Label("Halfpress, recording", systemImage: "record.circle.fill").labelStyle(.iconOnly)
         } else if model.camera.connected {
-            Label("A6000, camera connected", systemImage: "camera.fill").labelStyle(.iconOnly)
+            Label("Halfpress, camera connected", systemImage: "camera.fill").labelStyle(.iconOnly)
         } else {
-            Label("A6000, no camera", systemImage: "camera").labelStyle(.iconOnly)
+            Label("Halfpress, no camera", systemImage: "camera").labelStyle(.iconOnly)
         }
     }
 }

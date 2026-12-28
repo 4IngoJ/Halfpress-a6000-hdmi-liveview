@@ -5,11 +5,11 @@ struct A6000App: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
-        Window("A6000", id: "main") {
+        Window("Halfpress", id: "main") {
             MainView(model: delegate.model)
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1280, height: 780)
+        .defaultSize(width: 1360, height: 765)
 
         MenuBarExtra {
             MenuView(model: delegate.model)

@@ -1,7 +1,7 @@
 import CoreImage
 
 /// How the picture is shown on the tablet under the teleprompter glass
-nonisolated struct Display: Sendable {
+nonisolated struct Display: Equatable, Sendable {
     var on = false
     var mirrorH = false
     var mirrorV = false

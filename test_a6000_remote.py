@@ -18,6 +18,12 @@ import urllib.request
 import a6000_remote as a
 
 
+# The values the real camera steps through (shutter as numerator << 16 | denominator)
+SPEEDS = [1 << 16 | d for d in (4000, 3200, 2500, 2000, 1600, 1250, 1000, 800, 640, 500, 400, 320, 250, 200, 160, 125, 100, 80,
+                                60, 50, 40, 30, 25, 20, 15, 13, 10)][::-1]
+STOPS = [160, 180, 200, 220, 250, 280, 320, 350, 400, 450, 500, 560, 630, 710, 800, 900, 1000, 1100, 1300, 1400, 1600]
+
+
 class FakeUsb(a.Usb):
     """Simulated A6000 at the level of USB transfers, so a.Usb.read() is tested as well."""
     error = OSError
@@ -31,10 +37,10 @@ class FakeUsb(a.Usb):
             0x5004: ['B', 1, 3, [2, 3, 16, 19]], 0x5005: ['H', 1, 2, [1, 2, 4, 32785, 32784, 6, 32769]],
             0x5007: ['H', 1, 500, None], 0x500a: ['H', 2, 2, [1, 2, 32772, 32773, 32774]],
             0x500b: ['H', 2, 1, [4, 1, 32770]], 0x500e: ['H', 0, 3, [1, 2, 3, 4, 32768]],
-            0x5010: ['h', 1, 0, [3000, 700, 300, 0, -300, -700, -3000]], 0x5013: ['H', 1, 1, [1, 2, 32773, 32772]],
+            0x5010: ['h', 1, 0, [t * 1000 + r for t in range(5) for r in (0, 300, 700)] + [-t * 1000 - r for t in range(5) for r in (0, 300, 700) if t or r]], 0x5013: ['H', 1, 1, [1, 2, 32773, 32772]],
             0xd203: ['B', 1, 1, [1, 2, 3]], 0xd20d: ['I', 1, 1 << 16 | 100, None], 0xd211: ['B', 0, 1, [1, 2]],
             0xd213: ['B', 1, 1, [1, 2, 3, 5, 6, 7]], 0xd215: ['H', 1, 0, None], 0xd218: ['b', 1, 67, None],
-            0xd21d: ['B', 1, 0, [0, 1]], 0xd21e: ['I', 1, 0xffffff, [0xffffff, 100, 200, 400]]}
+            0xd21d: ['B', 1, 0, [0, 1]], 0xd21e: ['I', 1, 0xffffff, [0xffffff, *(100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400)]]}
 
     # the parts of pyusb that a.Usb uses
     def write(self, *args):
@@ -115,11 +121,8 @@ class FakeUsb(a.Usb):
     def on_control(self, code, data):
         if code in a.STEPS:
             n, prop = struct.unpack('b', data)[0], self.props[code]
-            if prop[3]:
-                order = prop[3] if code == 0xd21e else sorted(prop[3])
-                prop[2] = order[max(0, min(len(order) - 1, order.index(prop[2]) + n))]
-            else:
-                prop[2] += n * 20
+            order = {0xd20d: SPEEDS, 0x5007: STOPS, 0xd21e: prop[3]}.get(code) or sorted(prop[3])
+            prop[2] = order[max(0, min(len(order) - 1, order.index(prop[2]) + n))]
             return
         down = struct.unpack('<H', data)[0] == a.DOWN
         self.buttons[code] = down
@@ -133,8 +136,8 @@ class FakeUsb(a.Usb):
             self.props[0xd21d][2] = int(down and self.card)
 
 
-def session(folder, usb):
-    return a.Session(folder, connect=lambda: a.Camera(usb))
+def session(folder, usb, support=None):
+    return a.Session(folder, support, connect=lambda: a.Camera(usb))
 
 
 def rejected(function, *args):
@@ -224,6 +227,18 @@ def test():
             s.poll()
         assert s.message == '' and len(os.listdir(folder)) == 5
 
+        # interval shooting: one photo when it is due, never a burst to catch up, stops by itself
+        rejected(s.interval, 3, 1), rejected(s.interval, True, 5), rejected(s.interval, 10000, 5)
+        shots = cam.shots
+        s.interval(2, 5)
+        s.tick(), s.tick()
+        assert cam.shots == shots + 1 and s.state()['interval']['left'] == 1 and s.state()['interval']['next'] == 5
+        s.due -= 60
+        s.tick(), s.tick()
+        assert cam.shots == shots + 2 and s.left == 0
+        for _ in range(2):
+            s.poll()
+
         # cable unplugged and connected again
         cam.broken = True
         s.poll()
@@ -251,14 +266,45 @@ def test():
         kind = 'application/json'
         assert http('/?menu')[0] == 200 and http('/guide/../a6000_remote.py')[0] == 404
         assert http('/')[0] == 200 and json.loads(http('/api/state')[1])['connected']
-        for name in ('a.JPG', 'b.ARW', 'other.JPG'):                # playback shows saved JPEGs and nothing else
-            with open(os.path.join(s.folder, name), 'wb') as f:
-                f.write(b'pic')
-        s.files = ['a.JPG', 'b.ARW', 'gone.JPG']
-        assert http('/photo/a.JPG') == (200, b'pic')
-        for name in ('b.ARW', 'other.JPG', 'gone.JPG', '../a6000_remote.py'):
-            assert http('/photo/' + name)[0] == 404
-        assert http('/photo/a.JPG', Host='example.com')[0] == 403
+        for name in ('a.JPG', 'b.ARW', 'c.mov', 'notes.txt', '.hidden.JPG'):     # the library shows photos and movies only
+            with open(os.path.join(folder, name), 'wb') as f:
+                f.write(b'0123456789')
+        names = [f['name'] for f in json.loads(http('/api/library')[1])]
+        assert {'a.JPG', 'b.ARW', 'c.mov'} < set(names) and not {'notes.txt', '.hidden.JPG'} & set(names)
+        assert http('/media/a.JPG') == (200, b'0123456789')
+        assert http('/media/c.mov', Range='bytes=2-4') == (206, b'234') and http('/media/c.mov', Range='bytes=7-') == (206, b'789')
+        assert http('/media/c.mov', Range='bytes=10-')[0] == 416
+        for name in ('notes.txt', '.hidden.JPG', 'gone.JPG', '../a.JPG', '..%2Fa.JPG', '%2Fetc%2Fhosts', ''):
+            assert http('/media/' + name)[0] == http('/preview/' + name)[0] == 404, name
+        assert http('/media/a.JPG', Host='example.com')[0] == http('/media/a.JPG', Sec_Fetch_Site='cross-site')[0] == 403
+        assert http('/ui/app.js')[0] == 200 and http('/ui/../a6000_remote.py')[0] == http('/ui/')[0] == 404
+        # settings, LUTs and edited pictures
+        cube, jpeg = b'TITLE "x"\nLUT_3D_SIZE 2\n' + b'0 0 0\n' * 8, b'\xff\xd8\xff rest'
+        with tempfile.TemporaryDirectory() as support:
+            s.support = support
+            os.mkdir(support + '/luts')
+            assert http('/api/store', b'{"looks": [1], "view": {"grid": true}}', Content_Type=kind)[0] == 200
+            assert http('/api/store', b'{"view": null}', Content_Type=kind)[0] == 200 and http('/api/store', b'[1]', Content_Type=kind)[0] == 400
+            assert json.loads(http('/api/store')[1])['saved'] == {'looks': [1]} == a.Session(folder, support).saved
+            assert json.loads(http('/api/add?My%20Film.cube', cube, Content_Type='application/x-cube')[1])['name'] == 'My Film.cube'
+            assert http('/lut/My%20Film.cube') == (200, cube) and http('/lut/..%2Fsettings.json')[0] == 404
+            assert http('/api/add?x.cube', b'no lut', Content_Type='application/x-cube')[0] == 409
+            assert http('/api/droplut', b'{"name": "../settings.json"}', Content_Type=kind)[0] == 409
+            assert http('/api/droplut', b'{"name": "My Film.cube"}', Content_Type=kind)[0] == 200 and s.luts() == []
+            assert [json.loads(http('/api/add?a%20edit.jpg', jpeg, Content_Type='image/jpeg')[1])['name'] for _ in (1, 2)] == ['a edit.jpg', 'a edit 2.jpg']
+            assert json.loads(http('/api/add?../../x.jpg', jpeg, Content_Type='image/jpeg')[1])['name'] == 'x.jpg' and os.path.exists(folder + '/x.jpg')
+            for bad in ('a.html', '.jpg', 'a.cube'):
+                assert http('/api/add?' + bad, jpeg, Content_Type='image/jpeg')[0] == 400
+            assert http('/api/add?b.jpg', b'<html>', Content_Type='image/jpeg')[0] == 400
+            assert http('/api/add?b.jpg', jpeg, Content_Type='image/jpeg', Origin='http://evil.example')[0] == 403
+            assert http('/api/folder', b'{"path": "relative"}', Content_Type=kind)[0] == 409
+            assert http('/api/folder', json.dumps({'path': support}).encode(), Content_Type=kind)[0] == 200 and s.folder == support
+            assert a.Session(None, support).folder == support                                   # remembered
+            with open(support + '/settings.json', 'w') as f:
+                f.write('{broken')
+            assert a.Session(folder, support).saved == {} and os.path.exists(support + '/settings-broken.json')
+            s.folder, s.support = folder, None
+        assert http('/api/reveal', b'{"name": "../x.JPG"}', Content_Type=kind)[0] == 409
         assert http('/api/focus', b'{"on": true}', Content_Type=kind)[0] == 200 and cam.buttons[a.HALF_PRESS]
         assert http('/api/set', b'{"code": 53777, "value": 2}', Content_Type=kind)[0] == 409
         for bad in (b'', b'[]', b'{}', b'x'):
@@ -274,7 +320,7 @@ def test():
 if __name__ == '__main__':
     if sys.argv[1:2] == ['serve']:                  # optional second argument: the port
         port = int(sys.argv[2]) if sys.argv[2:] else 6321
-        simulated = session(tempfile.mkdtemp(), FakeUsb())
+        simulated = session(sys.argv[3] if sys.argv[3:] else tempfile.mkdtemp(), FakeUsb(), tempfile.mkdtemp())     # third: photo folder
         threading.Thread(target=simulated.loop, daemon=True).start()
         print('http://127.0.0.1:%d/' % port, flush=True)
         a.server(simulated, port).serve_forever()

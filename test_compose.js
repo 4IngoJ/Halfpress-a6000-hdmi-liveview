@@ -1,0 +1,13 @@
+// node test_compose.js: LUT files and where the photo lands inside its frame
+const { parseCube, layout, PLAIN, bake, OWN } = require('./ui/compose.js'), assert = require('assert')
+const near = (a, b) => assert(Math.abs(a - b) < 1e-6, a + ' is not ' + b)
+const identity = ['TITLE "x"', 'LUT_3D_SIZE 2', ...[0, 1].flatMap(b => [0, 1].flatMap(g => [0, 1].map(r => `${r} ${g} ${b}`)))].join('\r\n')
+assert.deepEqual([...parseCube(identity).data.slice(4, 8)], [1, 0, 0, 1])
+assert.throws(() => parseCube('LUT_3D_SIZE 3\n0 0 0')); assert.throws(() => parseCube('LUT_3D_SIZE 2\n' + '0 0 x\n'.repeat(8))); assert.throws(() => parseCube('hello'))
+assert.equal(parseCube('LUT_1D_SIZE 2\n0 0 0\n1 1 1').size, 33)
+let p = layout({ ...PLAIN, format: '1:1' }, 1.5); near(p.ratio, 1); near(p.crop[2], 1 / 1.5); near(p.crop[0], (1 - 1 / 1.5) / 2)
+p = layout({ ...PLAIN, format: '4:5', fit: 'fit' }, 1.5); near(p.w * p.ratio / p.h, 1.5); near(p.x, 1 - p.x - p.w); near(p.crop[2], 1)
+p = layout({ ...PLAIN, frame: 'even', width: 5 }, 1.5); near(p.w * p.ratio / p.h, 1.5); near(p.x * p.ratio, p.y)
+p = layout({ ...PLAIN, frame: 'even', width: 25, format: '9:16' }, 1.5); assert(p.w > 0 && p.h > 0 && p.crop.every(v => v >= 0 && v <= 1))
+for (const change of Object.values(OWN)) assert(bake(change, 9).data.every(v => v >= 0 && v <= 1))
+console.log('all cases OK')

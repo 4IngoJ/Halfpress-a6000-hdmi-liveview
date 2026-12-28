@@ -7,7 +7,7 @@ final class Helper {
     private var process: Process?
     private var input: Pipe?
 
-    private static let log = URL.libraryDirectory.appending(path: "Logs/A6000.log")
+    private static let log = URL.libraryDirectory.appending(path: "Logs/Halfpress.log")
 
     init(port: UInt16) {
         self.port = port
@@ -52,6 +52,17 @@ final class Helper {
         guard let (data, _) = try? await URLSession.shared.data(from: url.appending(path: "api/state")),
               let state = try? JSONDecoder().decode(CameraState.self, from: data) else { return CameraState() }
         return state
+    }
+
+    /// Runs an action of the camera program -> why it was not possible, or nil
+    func post(_ action: String, _ body: some Encodable & Sendable) async -> String? {
+        var request = URLRequest(url: url.appending(path: "api/\(action)"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONEncoder().encode(body)
+        guard let (data, response) = try? await URLSession.shared.data(for: request) else { return "The camera program does not answer." }
+        guard (response as? HTTPURLResponse)?.statusCode != 200 else { return nil }
+        return (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? "Not possible right now."
     }
 
     /// Closing its input makes the program release the camera and exit

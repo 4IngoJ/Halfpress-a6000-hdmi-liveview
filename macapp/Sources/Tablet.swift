@@ -4,13 +4,16 @@ import Observation
 /// The Android tablet in the teleprompter. Mirroring and rotation are remembered.
 @Observable
 final class Tablet {
-    private static let offStatus = "Shows the picture on an Android tablet connected by USB."
+    private static let offStatus = "Android tablet by USB"
     private(set) var on = false
     private(set) var status = Tablet.offStatus
     private(set) var lag = 0
     var mirrorH = UserDefaults.standard.bool(forKey: "mirrorH") { didSet { save() } }
     var mirrorV = UserDefaults.standard.bool(forKey: "mirrorV") { didSet { save() } }
     var turns = UserDefaults.standard.integer(forKey: "turns") { didSet { save() } }
+
+    /// The same display in a window on this Mac
+    var window = false { didSet { send() } }
 
     @ObservationIgnored private let server: FrameServer
     @ObservationIgnored private var watching: Task<Void, Never>?
@@ -64,7 +67,6 @@ final class Tablet {
     }
 
     private func send() {
-        let display = Display(on: on, mirrorH: mirrorH, mirrorV: mirrorV, turns: turns)
-        server.display.withLock { $0 = display }
+        server.show(Display(on: on || window, mirrorH: mirrorH, mirrorV: mirrorV, turns: turns))
     }
 }
