@@ -97,7 +97,7 @@
 </style>
 <main aria-label="Live picture">
   <video id="video" autoplay muted playsinline></video>
-  <img id="frame" alt="Live picture from the camera" hidden>
+  <canvas id="frame" role="img" aria-label="Live picture from the camera" hidden></canvas>
   <div id="hint"></div>
   <div id="rec" hidden>REC</div>
   <section id="guide" aria-label="How to connect the camera" hidden>
@@ -285,24 +285,28 @@ const hint = text => { $('hint').textContent = text }
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 
 // In the Mac app the pictures come from the app, which also feeds the tablet
+// The picture is decoded first and then drawn in one go. Swapping an <img> source showed black in between.
+async function paint(canvas, blob) {
+  const picture = await createImageBitmap(blob)
+  if (canvas.width !== picture.width || canvas.height !== picture.height) Object.assign(canvas, { width: picture.width, height: picture.height })
+  canvas.getContext('2d').drawImage(picture, 0, 0)
+  picture.close()
+}
 async function frames() {
   $('video').hidden = true; $('sourceRow').hidden = true
-  const img = $('frame')
+  const view = $('frame')
   for (let seen = 0; ;) {
     if (document.hidden) { await sleep(300); continue }
     try {
       const r = await fetch(`http://127.0.0.1:${app.frames}/frame/mac?after=${seen}`)
       if (r.status === 200) {
         seen = +r.headers.get('X-Seq')
-        const old = img.src
-        img.src = URL.createObjectURL(await r.blob())
-        await img.decode()
-        URL.revokeObjectURL(old)
-        img.hidden = false; hint('')
+        await paint(view, await r.blob())
+        view.hidden = false; hint('')
       } else {
-        img.hidden = true; hint(await r.text()); await sleep(700)
+        view.hidden = true; hint(await r.text()); await sleep(700)
       }
-    } catch { img.hidden = true; hint('No preview from the app.'); await sleep(1000) }
+    } catch { view.hidden = true; hint('No preview from the app.'); await sleep(1000) }
   }
 }
 
