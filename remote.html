@@ -192,12 +192,18 @@ async function act(path, body) {
   try { state = await api(path, body) } catch (e) { failure = e.message }
   busy = false; show()
 }
+// A step locks nothing: every click is sent at once and the value follows.
+async function step(code, direction) {
+  failure = ''
+  try { state = await api('step', { code, direction }) } catch (e) { failure = e.message }
+  show()
+}
 async function refresh() {
   if (!busy) try {
     const s = await api('state')
     if (!busy) { state = s; show() }
   } catch { state = { message: app ? 'The camera program stopped. Quit the app and open it again.' : 'The program a6000_remote.py is not running.' }; show() }
-  setTimeout(refresh, 500)
+  setTimeout(refresh, 200)
 }
 
 const DIALS = [[0xd20d, 'Shutter'], [0x5007, 'Aperture'], [0xd21e, 'ISO'], [0x5010, 'Exposure comp.']]
@@ -208,7 +214,7 @@ for (const [code, label] of DIALS) {
   const value = Object.assign(document.createElement('output'), { textContent: '–' })
   const buttons = document.createElement('div')
   buttons.append(...[['−', -1, 'down'], ['+', 1, 'up']].map(([text, direction, word]) => Object.assign(document.createElement('button'),
-    { textContent: text, ariaLabel: label + ' ' + word, disabled: true, onclick: () => act('step', { code, direction }) })))
+    { textContent: text, ariaLabel: label + ' ' + word, disabled: true, onclick: () => step(code, direction) })))
   dial.append(name, value, buttons)
   $('exposure').append(dial)
 }

@@ -65,6 +65,7 @@ CHOICES = {
     0x500b: ('Metering', {1: 'Multi', 2: 'Center', 4: 'Spot', 0x8001: 'Multi', 0x8002: 'Center', 0x8004: 'Spot'}),
 }
 # This camera generation only takes "one step up/down" for these: code -> (label, value -> text)
+STEP_GAP = 0.3
 STEPS = {
     0xd20d: ('Shutter', fraction),
     0x5007: ('Aperture', lambda v: 'f/%g' % (v / 100) if 0 < v < 0xffff else '-'),
@@ -302,9 +303,10 @@ class Camera:
     def step(self, code, direction):
         if code not in STEPS or direction not in (1, -1):
             raise Rejected('This setting is not available.')
-        old = self.value(code)
         self.ptp.call(CONTROL, code, data=struct.pack('<b', direction))
-        self.wait(lambda: self.value(code) != old, 1)
+        # Steps closer together than this get lost in the camera (measured: 1 of 40 at 0.2 s, none at 0.3 s).
+        # Held under the session lock, so quick clicks queue up. The next poll shows the new value.
+        time.sleep(STEP_GAP)
 
     def photo(self):
         """-> (name, data) of the next finished photo, or None"""
