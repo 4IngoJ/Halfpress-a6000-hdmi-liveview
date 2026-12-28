@@ -10,9 +10,9 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'vendor', 'Sony-PMCA-RE'))
 
 SLOTS = ['1:1', '16:9', '17:9', '3:2', '4:3']       # order of the formats in all tables
-LAYOUT = {                                          # slot: L, M, S. Two formats share a slot
-    '1:1': ((4000, 4000), (3200, 4000), (2000, 2000)),      # 1:1, 4:5, 1:1 small
-    '4:3': ((6000, 2208), (6000, 2512), (3008, 1112)),      # 65:24, 2.39:1, 65:24 small
+LAYOUT = {                                          # menu entry: L, M, S. Other layouts: docs/crop-formats.md
+    '4:3': ((6000, 2208), (4240, 1568), (3008, 1112)),      # 65:24
+    '1:1': ((6000, 2512), (4240, 1776), (3008, 1256)),      # 2.39:1
 }
 SIZE, ASPECT = (0x502b9, 0x502be, 0x502c3), (0x502d8, 0x502ce, 0x502d3)     # first entry for L, M, S
 TARGET = (                                          # largest JPEG in KB: 6 entries per format, for L, M, S
