@@ -114,6 +114,8 @@ The same remote control as an app, with a menu bar icon and a picture for a tele
 macapp/build.sh && open macapp/build/A6000.app
 ```
 
+While no camera is found, the app and the browser page show a 3D model of the A6000 with both ports and the camera setting to use. Drag it to turn it.
+
 Allow camera access when macOS asks; that is the capture card. The app starts `a6000_remote.py` itself and stops it when you quit, so do not run the script at the same time. Closing the window leaves the menu bar icon, where you find the preview, exposure settings, photo, focus, movie and the tablet switch.
 
 ### Tablet under the teleprompter glass

@@ -245,7 +245,7 @@ def test():
             except urllib.error.HTTPError as e:
                 return e.code, e.read()
         kind = 'application/json'
-        assert http('/?menu')[0] == 200
+        assert http('/?menu')[0] == 200 and http('/guide.js')[0] == 200
         assert http('/')[0] == 200 and json.loads(http('/api/state')[1])['connected']
         assert http('/api/focus', b'{"on": true}', Content_Type=kind)[0] == 200 and cam.buttons[a.HALF_PRESS]
         assert http('/api/set', b'{"code": 53777, "value": 2}', Content_Type=kind)[0] == 409

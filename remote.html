@@ -57,8 +57,31 @@
   #files { margin: 0; padding: 0; list-style: none; color: var(--quiet) }
   small { color: var(--quiet); overflow-wrap: anywhere }
 
+  /* connection guide: the camera in the dark, shown while none is found */
+  #guide { position: absolute; inset: 0; background: #000; overflow: hidden }
+  #guide canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none }
+  #guide canvas:active { cursor: grabbing }
+  #guide canvas:focus-visible { outline-offset: -4px }
+  #guide svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+  #guide path { stroke: #ffffff59; stroke-width: 1; fill: none }
+  .tag { position: absolute; top: 0; left: 0; padding: 7px 12px; border-radius: 10px; background: #000000c7; border: 1px solid var(--line); pointer-events: none }
+  .tag b { display: block; font: 500 17px var(--serif) }
+  .tag span { color: var(--quiet) }
+  #tagUsb { border-color: #5ee6d080 }
+  #tagHdmi { border-color: #dcbb7a80 }
+  #steps { position: absolute; left: 20px; top: 18px; max-width: 290px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px }
+  #steps h2 { font: 500 26px/1.15 var(--serif) }
+  #steps ol { margin: 0; padding-left: 18px; color: var(--quiet); display: flex; flex-direction: column; gap: 6px }
+  #steps b { color: var(--text); font-weight: 600 }
+  #steps li.now { color: var(--warn) }
+  #steps li.now b { color: var(--warn) }
+  #steps li.done { text-decoration: line-through; opacity: .6 }
+  #help { position: absolute; right: 12px; bottom: 12px }
+  body.menu #guide, body.menu #help { display: none }
+
   /* narrow window: controls below the picture */
-  @media (max-width: 700px) { body { flex-direction: column; height: auto } main { aspect-ratio: 16 / 9; flex: none } aside { width: auto } }
+  @media (max-width: 700px) { body { flex-direction: column; height: auto } main { aspect-ratio: 16 / 9; flex: none } aside { width: auto }
+    main:has(#guide:not([hidden])) { aspect-ratio: auto; height: 560px } }
 
   /* menu bar popover */
   body.menu { flex-direction: column; gap: 10px; height: 100vh; overflow-y: auto }
@@ -74,6 +97,24 @@
   <img id="frame" alt="Live picture from the camera" hidden>
   <div id="hint"></div>
   <div id="rec" hidden>REC</div>
+  <section id="guide" aria-label="How to connect the camera" hidden>
+    <canvas tabindex="0" role="img" aria-label="3D model of the A6000. On its left side, behind a flap, micro USB is above micro HDMI. Drag or use the arrow keys to turn it."></canvas>
+    <svg aria-hidden="true"><path></path></svg>
+    <div class="tag" id="tagUsb"><b>Micro USB</b><span>to the Mac</span></div>
+    <div class="tag" id="tagHdmi"><b>Micro HDMI</b><span>to the capture card</span></div>
+    <div id="steps">
+      <h2 id="guideTitle">Connect your A6000</h2>
+      <ol>
+        <li>Open the flap on the <b>left side</b>.</li>
+        <li id="stepUsb">Plug <b>USB</b> into the upper port and the Mac.</li>
+        <li>Plug <b>HDMI</b> into the lower port and the capture card.</li>
+        <li id="stepMode">Set <b>MENU → Setup → USB Connection</b> to <b>PC Remote</b>, then plug USB in again.</li>
+        <li>Close the camera menu. For photos, turn the mode dial off <b>Movie</b>.</li>
+      </ol>
+      <button id="hideGuide">Show live picture</button>
+    </div>
+  </section>
+  <button id="help" hidden>Connection help</button>
 </main>
 <aside>
   <header><h1>A6000</h1><span id="status" role="status">Not connected</span></header>
@@ -108,6 +149,7 @@
     <small id="folder"></small>
   </section>
 </aside>
+<script src="/guide.js"></script>
 <script>
 const $ = id => document.getElementById(id)
 const app = window.APP          // set by the Mac app; absent in an ordinary browser
@@ -173,6 +215,7 @@ function show() {
   for (const id of ['picture', 'drive']) $(id).hidden = !$(id).querySelector('.choice')
   $('files').replaceChildren(...(state.files || []).slice(0, 6).map(f => Object.assign(document.createElement('li'), { textContent: f })))
   $('folder').textContent = state.folder ? 'Photos are saved to ' + state.folder : ''
+  window.guide?.update(state)
 }
 function dial(s, off) {
   const d = $('p' + s.code)

@@ -474,6 +474,9 @@ def server(session, port):
             if self.path.partition('?')[0] == '/':
                 with open(os.path.join(ROOT, 'remote.html'), 'rb') as f:
                     self.answer(200, f.read(), 'text/html; charset=utf-8')
+            elif self.path == '/guide.js':
+                with open(os.path.join(ROOT, 'guide.js'), 'rb') as f:
+                    self.answer(200, f.read(), 'text/javascript; charset=utf-8')
             elif self.path == '/api/state':
                 self.answer(200, session.state())
             elif self.path == '/api/props':             # everything the camera reports, for bug reports
