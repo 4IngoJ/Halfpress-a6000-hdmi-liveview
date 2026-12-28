@@ -58,30 +58,33 @@
   small { color: var(--quiet); overflow-wrap: anywhere }
 
   /* connection guide: the camera in the dark, shown while none is found */
-  #guide { position: absolute; inset: 0; background: #000; overflow: hidden }
-  #guide canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none }
-  #guide canvas:active { cursor: grabbing }
-  #guide canvas:focus-visible { outline-offset: -4px }
-  #guide svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
-  #guide path { stroke: #ffffff59; stroke-width: 1; fill: none }
-  .tag { position: absolute; top: 0; left: 0; padding: 7px 12px; border-radius: 10px; background: #000000c7; border: 1px solid var(--line); pointer-events: none }
-  .tag b { display: block; font: 500 17px var(--serif) }
-  .tag span { color: var(--quiet) }
-  #tagUsb { border-color: #5ee6d080 }
-  #tagHdmi { border-color: #dcbb7a80 }
-  #steps { position: absolute; left: 20px; top: 18px; max-width: 290px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px }
+  #guide { position: absolute; inset: 0; display: flex; gap: 20px; padding: 18px 20px; overflow: auto; background: radial-gradient(ellipse at 66% 50%, #2b2f34, #000 72%) }
+  #guide[hidden] { display: none }
+  #steps { flex: 0 0 270px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px }
   #steps h2 { font: 500 26px/1.15 var(--serif) }
   #steps ol { margin: 0; padding-left: 18px; color: var(--quiet); display: flex; flex-direction: column; gap: 6px }
   #steps b { color: var(--text); font-weight: 600 }
-  #steps li.now { color: var(--warn) }
-  #steps li.now b { color: var(--warn) }
+  #steps li.now, #steps li.now b { color: var(--warn) }
   #steps li.done { text-decoration: line-through; opacity: .6 }
+  #steps img { display: block; width: 130px; margin-top: 6px; border-radius: 10px }
+  #photos { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px }
+  #photos > img { max-width: 100%; max-height: 46%; min-height: 0 }
+  #ports { position: relative; height: 48%; margin: 0 150px 0 0 }
+  #ports img { display: block; height: 100% }
+  .pin { position: absolute; left: 66%; transform: translateY(-50%); display: flex; align-items: center; white-space: nowrap; color: var(--quiet) }
+  .pin::before { content: ''; width: 100px; height: 2px; background: currentColor }
+  .pin span { padding: 7px 12px; border-radius: 10px; background: #000; border: 1px solid }
+  .pin b { display: block; font: 500 17px var(--serif); color: var(--text) }
+  #pinUsb { top: 57%; color: var(--teal) }
+  #pinHdmi { top: 77%; color: #dcbb7a }
+  .pin small { font-size: inherit; color: var(--quiet) }
   #help { position: absolute; right: 12px; bottom: 12px }
   body.menu #guide, body.menu #help { display: none }
 
   /* narrow window: controls below the picture */
   @media (max-width: 700px) { body { flex-direction: column; height: auto } main { aspect-ratio: 16 / 9; flex: none } aside { width: auto }
-    main:has(#guide:not([hidden])) { aspect-ratio: auto; height: 560px } }
+    main:has(#guide:not([hidden])) { aspect-ratio: auto; height: 820px }
+    #guide { flex-direction: column } #steps { flex: none } #photos { flex: none; height: 440px } }
 
   /* menu bar popover */
   body.menu { flex-direction: column; gap: 10px; height: 100vh; overflow-y: auto }
@@ -98,10 +101,6 @@
   <div id="hint"></div>
   <div id="rec" hidden>REC</div>
   <section id="guide" aria-label="How to connect the camera" hidden>
-    <canvas tabindex="0" role="img" aria-label="3D model of the A6000. On its left side, behind a flap, micro USB is above micro HDMI. Drag or use the arrow keys to turn it."></canvas>
-    <svg aria-hidden="true"><path></path></svg>
-    <div class="tag" id="tagUsb"><b>Micro USB</b><span>to the Mac</span></div>
-    <div class="tag" id="tagHdmi"><b>Micro HDMI</b><span>to the capture card</span></div>
     <div id="steps">
       <h2 id="guideTitle">Connect your A6000</h2>
       <ol>
@@ -109,9 +108,18 @@
         <li id="stepUsb">Plug <b>USB</b> into the upper port and the Mac.</li>
         <li>Plug <b>HDMI</b> into the lower port and the capture card.</li>
         <li id="stepMode">Set <b>MENU → Setup → USB Connection</b> to <b>PC Remote</b>, then plug USB in again.</li>
-        <li>Close the camera menu. For photos, turn the mode dial off <b>Movie</b>.</li>
+        <li>Close the camera menu. For photos, turn the mode dial off <b>Movie</b>.
+          <img src="/guide/dial.png" alt="The mode dial on top of the camera" onerror="this.remove()"></li>
       </ol>
       <button id="hideGuide">Show live picture</button>
+    </div>
+    <div id="photos">
+      <img src="/guide/camera.png" alt="An A6000 from behind, flap open on its left side, USB cable in the upper port" onerror="this.remove()">
+      <figure id="ports">
+        <img src="/guide/ports.png" alt="The left side of the A6000: micro USB above micro HDMI" onerror="this.parentElement.remove()">
+        <div class="pin" id="pinUsb"><span><b>Micro USB</b><small>to the Mac</small></span></div>
+        <div class="pin" id="pinHdmi"><span><b>Micro HDMI</b><small>to the capture card</small></span></div>
+      </figure>
     </div>
   </section>
   <button id="help" hidden>Connection help</button>
@@ -149,9 +157,24 @@
     <small id="folder"></small>
   </section>
 </aside>
-<script src="/guide.js"></script>
 <script>
 const $ = id => document.getElementById(id)
+
+// the connection guide, shown while no camera is found
+let dismissed = false
+function showGuide(state) {
+  const message = state.message || ''
+  const wrongMode = message.startsWith('The camera is in the wrong USB mode')
+  const missing = !state.connected && (wrongMode || message.startsWith('No camera found') || message.startsWith('Connection lost'))
+  if (state.connected) dismissed = false
+  $('guide').hidden = !missing || dismissed
+  $('help').hidden = !missing || !dismissed
+  $('guideTitle').textContent = wrongMode ? 'Wrong USB mode' : 'Connect your A6000'
+  $('stepUsb').classList.toggle('done', wrongMode)
+  $('stepMode').classList.toggle('now', wrongMode)
+}
+$('hideGuide').onclick = () => { dismissed = true; $('guide').hidden = true; $('help').hidden = false }
+$('help').onclick = () => { dismissed = false; $('guide').hidden = false; $('help').hidden = true }
 const app = window.APP          // set by the Mac app; absent in an ordinary browser
 const menu = new URLSearchParams(location.search).has('menu')
 let state = {}, busy = false, failure = ''
@@ -215,7 +238,7 @@ function show() {
   for (const id of ['picture', 'drive']) $(id).hidden = !$(id).querySelector('.choice')
   $('files').replaceChildren(...(state.files || []).slice(0, 6).map(f => Object.assign(document.createElement('li'), { textContent: f })))
   $('folder').textContent = state.folder ? 'Photos are saved to ' + state.folder : ''
-  window.guide?.update(state)
+  showGuide(state)
 }
 function dial(s, off) {
   const d = $('p' + s.code)

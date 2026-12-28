@@ -10,8 +10,9 @@ app=build/A6000.app
 rm -rf build
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/lib" build/AppIcon.iconset
 cp Info.plist "$app/Contents/"
-cp ../a6000_remote.py ../remote.html ../guide.js tablet.html "$app/Contents/Resources/"
+cp ../a6000_remote.py ../remote.html tablet.html "$app/Contents/Resources/"
 cp -R "$usb" "$app/Contents/Resources/lib/"
+[ -d ../guide ] && cp -R ../guide "$app/Contents/Resources/"   # your own camera pictures, if any
 find "$app" -name __pycache__ -exec rm -rf {} +
 
 swift icon.swift build/icon.png
