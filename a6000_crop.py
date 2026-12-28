@@ -30,6 +30,7 @@ TARGET = (                                          # largest JPEG in KB: 6 entr
 )
 FORMAT = 0x1070012                                  # the chosen aspect ratio
 ORIGINAL_FORMATS = (b'\1', b'\2')                   # 3:2, 16:9 (0 = 4:3, 3 = 1:1)
+STATUS = 0x51                                       # id >> 16 of clock and status values, the camera changes them itself
 COPIES = ('/setting/Backup.bin', '/setting/Backup.bak')
 
 
@@ -89,7 +90,8 @@ def state(copies, old, new):
 
 def write_settings(backend, mode, want, undo):
     """Sony's own write command: it updates both copies and their checksums."""
-    before = read_settings(backend)
+    # In updater mode the memory differs from the files in a few internal values. Saving writes those as well.
+    before = read_settings(backend) + [parse(backend.getBackupData())]
     signal.signal(signal.SIGINT, signal.SIG_IGN)    # Ctrl-C must not stop between writing and verifying
     for label, values in ((mode, want), ('undo', undo)):
         print('Writing %d settings (%s). DO NOT TURN OFF THE CAMERA ...' % (len(values), label), flush=True)
@@ -98,11 +100,15 @@ def write_settings(backend, mode, want, undo):
                 backend.writeBackup(i, data)
             backend.syncBackup()
             # ours have the wanted value, all others are unchanged
-            if all(data == values[i] if i in values else data in [c.get(i) for c in before]
-                   for copy in read_settings(backend) for i, data in copy.items()):
+            wrong = {i for copy in read_settings(backend) for i, data in copy.items() if i >> 16 != STATUS
+                     and data not in ([values[i]] if i in values else [c.get(i) for c in before])}
+            if label == 'undo' and not wrong & set(undo):
+                print('UNDONE: both copies are valid and have the old values again.', flush=True)
+                return want is undo                 # for "restore" these are the wanted values
+            if not wrong:
                 print('VERIFIED: both copies of the settings match (%s).' % label, flush=True)
-                return values is want
-            print('Read-back differs.', flush=True)
+                return True
+            print('Read-back differs: ' + ', '.join(map(hex, sorted(wrong))), flush=True)
         except Exception as e:
             print('Error: %s' % e, flush=True)
     raise SystemExit('WARNING: the settings could not be verified. Do NOT turn off the camera, do NOT unplug USB.\n'
@@ -124,6 +130,8 @@ def work(backend, mode, orig, old, new):
     def settings(want):
         return write_settings(backend, mode, want, old)
     if mode == 'check':
+        memory = parse(backend.getBackupData())
+        print('Only in memory: ' + (', '.join(hex(i) for i in memory if memory[i] not in [c.get(i) for c in copies]) or '-'))
         return menu('check') and now != 'incomplete'
     # The menu entries without the settings lose photos without an error. So the settings come first and go last.
     if mode == 'install':

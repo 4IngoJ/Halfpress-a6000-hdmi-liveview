@@ -17,6 +17,9 @@ class Cam:
         assert len(data) == len(self.mem[i])
         self.mem[i] = data
 
+    def getBackupData(self):
+        return dict(self.mem)
+
     def syncBackup(self):
         self.log.append('settings')
         self.copies = [dict(self.mem), dict(self.mem)]
@@ -37,6 +40,7 @@ def menu_work(cam, mode, orig, patch, other):
 
 
 c.hdmi.work = menu_work
+c.parse = dict
 c.read_settings = lambda cam: [dict(copy) for copy in cam.copies]
 
 old = {0x0: b'other', c.FORMAT: b'\1'}
@@ -64,6 +68,17 @@ def run(props, menu, mode, **kwargs):
             result = 'HALT'
     return result, cam.menu, cam.copies, cam.log
 
+
+# Saving also writes values that differ only in memory, as on a real camera: no reason to stop.
+# Status values may even change in between. Any other change is an error, but no reason to leave the camera hanging.
+for i, late, expected in ((0x0, False, True), (0x51000f, True, True), (0x0, True, False)):
+    cam = Cam(old | {0x51000f: b'\2'}, False)
+    if late:
+        cam.getBackupData = lambda data=dict(cam.mem): data
+    cam.mem[i] = b'later'
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert c.work(cam, 'install', b'', ours, new) == expected == cam.menu
+    assert cam.copies == [(want if expected else old) | {0x51000f: b'\2'} | {i: b'later'}] * 2
 
 both = lambda props: [props, props]
 assert run(old, False, 'install') == (True, True, both(want), ['settings', 'menu'])     # settings first

@@ -2,7 +2,7 @@
 
 All addresses are for the ILCE-6000 with firmware 3.21. Last updated on 28 December 2026.
 
-**Status: `a6000_crop.py` installs and removes the formats in an emulator that runs the real firmware. It has not been used on a camera yet.**
+**Status: `a6000_crop.py` installs and removes the formats in an emulator that runs the real firmware. On a real camera, only `check` has worked so far; the first `install` stopped before the menu patch (see "Blockers").**
 
 ## Start here next time
 
@@ -39,7 +39,7 @@ How it stays safe:
 
 - `install` writes the settings first and the menu last, `restore` does it the other way round. If it is interrupted in between, the formats are only invisible, and running the command again finishes the job.
 - The settings are written with the camera's own commands in updater mode (`BKWR` for each value, then `BKSY`). They update both copies and the checksums. The normal camera software does not run in this mode, so nothing else writes the settings.
-- Afterwards the tool reads both copies from flash. The 36 values must be right and every other setting unchanged. Otherwise it writes the old values back.
+- Afterwards the tool reads both copies from flash. The 36 values must be right, and every other setting must have its old value from the files or from memory. Clock and status values (`0x51....`) are left out. If something is wrong, the tool writes the old values back.
 - If a value matches neither the backup nor the new formats, the tool writes nothing.
 
 ## How the camera handles aspect ratios
@@ -95,6 +95,9 @@ Sizes and targets are empty for 1:1, 17:9 and 4:3. The script scales the 3:2 tar
 - **Sizes alone are not enough.** Without JPEG target sizes the photo is lost in the same silent way. `av-cam` logs `MainJpegTargetSize == 0` and `SDF_INTRA_ERR_PARAM` and repeats the encoder call.
 - **Changing only `BACKUP.BIN` has no effect.** The camera still reads the old values, although the checksum is right. With both copies changed it reads the new ones. The reason is not known. The camera's own write command always updates both.
 - **No more than four entries.** A fifth needs new menu entries in code. A sixth format also needs support in the imaging core, because its tables have five columns.
+
+- **Saving also writes values that so far exist only in memory.** On our real camera, `0x51000f`, `0x510013`, `0x510014` and `0x510036` differ from the files in updater mode. In the emulator they do not. They look like clock and status values. The first install attempt on a real camera, on 28 December 2026, therefore stopped with "Read-back differs": the check took any other change for an error. The menu was not patched, the old settings were back afterwards and the camera started normally. `check` now lists these values, and `install` accepts them.
+- **After a stop with a warning, the tool cannot connect again.** The shell in the camera counts its messages and ends at a wrong number. The same stop followed by a power cut was harmless in the emulator.
 
 ## Good to know
 
