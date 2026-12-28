@@ -85,7 +85,7 @@ This needs your backup and a camera that still starts and connects by USB.
 
 The tool writes one 512-byte sector, in which two bytes differ. Before that it checks model, version and a checksum of the firmware, and compares the whole 100 MB partition with your backup. Afterwards it reads the partition back. If anything differs, it writes the original sector again.
 
-Details, addresses and the test method are in [docs/how-it-works.md](docs/how-it-works.md). `a6000_crop.py` adds the aspect ratios 65:24 and 2.39:1. It has only been tested in an emulator, so read [docs/crop-formats.md](docs/crop-formats.md) first.
+Details, addresses and the test method are in [docs/how-it-works.md](docs/how-it-works.md). `a6000_crop.py` adds the aspect ratios 65:24 and 2.39:1. It works in an emulator, but so far probably not on a real camera, so read [docs/crop-formats.md](docs/crop-formats.md) first.
 
 Run the tests without a camera:
 

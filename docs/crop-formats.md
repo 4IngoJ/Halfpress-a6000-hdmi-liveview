@@ -2,7 +2,14 @@
 
 All addresses are for the ILCE-6000 with firmware 3.21. Last updated on 28 December 2026.
 
-**Status: 65:24 and 2.39:1 work in an emulator that runs the real firmware, as sizes L and M of 16:9. They have not been tried on a real camera yet.** The first version put them into the menu entries 4:3 and 1:1. That has no effect on a real camera, see the first item under "Blockers".
+**Status: paused on 28 December 2026. The formats work in an emulator that runs the real firmware, but probably not on a real camera.** Both versions were installed on our A6000 and verified in flash:
+
+| Version | Result on the camera |
+| --- | --- |
+| 1: menu entries 4:3 and 1:1, with the menu patch | no effect, the menu still shows two entries. Cause found, see the first item under "Blockers" |
+| 2: sizes L, M and S of 16:9 | first impression: no effect. The photos have not been measured yet, and the cause is not confirmed |
+
+Both versions are still installed on that camera. It starts normally. `restore` removes both.
 
 ## Start here next time
 
@@ -19,7 +26,12 @@ The menu still says 20M, 10M and 5.1M. The original sizes M and S of 16:9 are go
 
 The memory image that the camera loads at startup also holds the original sizes, at `0x8220fd20` and `0x8a0e38e0`. Whether the camera replaces both from the settings file is not known. If it does not, 16:9 photos should keep their normal shape.
 
-Open work: try it on a real camera and check the open questions at the end of this page.
+Next steps:
+
+1. Measure the test photos: take one JPEG each in L, M and S of 16:9 and read the pixel size. With the original settings it is 6000 x 3376, 4240 x 2400 and 3008 x 1688.
+2. Run `check`. It must still say `Settings: installed`. If not, the camera has replaced the values itself.
+3. If the values are still there but the photos have the original sizes, find out who fills the two copies in the memory image and when. That is the most likely cause so far, not a proven one.
+4. Test with a start that does not use the memory image. The emulator always starts that way. Setting `0x51000f` seems to choose the start mode (2 on our camera), but changing it on a real camera is untested and may be risky.
 
 ## The tool
 

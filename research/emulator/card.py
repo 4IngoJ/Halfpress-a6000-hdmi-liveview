@@ -12,7 +12,7 @@ def chain(c):
 def read(c): return b''.join(rd(data+(x-2)*cs,cs) for x in chain(c))
 out=n+'-card'; os.makedirs(out,exist_ok=True)
 def jpeg(d):
-    i=2; r=[]
+    i=2
     while i<len(d)-9:
         if d[i]!=0xff: break
         m=d[i+1]; l=struct.unpack('>H',d[i+2:i+4])[0]
