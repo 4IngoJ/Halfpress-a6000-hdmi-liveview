@@ -114,16 +114,20 @@ The same remote control as an app, with a menu bar icon and a picture for a tele
 macapp/build.sh && open macapp/build/A6000.app
 ```
 
+The window is laid out like the back of the camera. The live picture is the screen. On the right sit the shutter, MENU, Fn, playback and the control wheel: pick shutter, aperture, ISO or exposure compensation, then drag the wheel, scroll over it or use the arrow keys. A second layout lets the picture fill the window, with the wheel at its edge (press L).
+
+The icons on the picture add a grid, a histogram, focus peaking, zebra stripes, a mirrored view and a magnifier for checking focus. They show in this window only. A video call reads the capture card directly and sends the clean picture. MENU lists all keyboard shortcuts.
+
 While no camera is found, the app and the browser page show which cable goes into which port and the camera setting to use. To add pictures, put `camera.png`, `ports.png` (the left side with the flap open) and `dial.png` into `guide/`.
 
-Allow camera access when macOS asks; that is the capture card. The app starts `a6000_remote.py` itself and stops it when you quit, so do not run the script at the same time. Closing the window leaves the menu bar icon, where you find the preview, exposure settings, photo, focus, movie and the tablet switch.
+Allow camera access when macOS asks; that is the capture card. The app starts `a6000_remote.py` itself and stops it when you quit, so do not run the script at the same time. Closing the window leaves the menu bar icon, where you find the preview, exposure settings, photo, focus and movie. The tablet switch is under MENU.
 
 ### Tablet under the teleprompter glass
 
 1. Install adb: `brew install android-platform-tools`.
 2. On the tablet, turn on [USB debugging](https://developer.android.com/studio/debug/dev-options), connect it by USB and tap **Allow**.
-3. In the app, switch **Teleprompter tablet** on. The picture opens in the tablet's browser; tap it for full screen.
-4. Use **Mirror** and **Rotate** until the reflection in the glass is the right way round. The app remembers both.
+3. In the app, open **MENU** and switch **Teleprompter tablet** on. The picture opens in the tablet's browser; tap it for full screen.
+4. Use **Flip** and **Rotate** until the reflection in the glass is the right way round. The app remembers both.
 
 The picture travels over the USB cable only. The app's picture server listens on `127.0.0.1`, and `adb reverse` lets the tablet reach it.
 

@@ -251,6 +251,14 @@ def test():
         kind = 'application/json'
         assert http('/?menu')[0] == 200 and http('/guide/../a6000_remote.py')[0] == 404
         assert http('/')[0] == 200 and json.loads(http('/api/state')[1])['connected']
+        for name in ('a.JPG', 'b.ARW', 'other.JPG'):                # playback shows saved JPEGs and nothing else
+            with open(os.path.join(s.folder, name), 'wb') as f:
+                f.write(b'pic')
+        s.files = ['a.JPG', 'b.ARW', 'gone.JPG']
+        assert http('/photo/a.JPG') == (200, b'pic')
+        for name in ('b.ARW', 'other.JPG', 'gone.JPG', '../a6000_remote.py'):
+            assert http('/photo/' + name)[0] == 404
+        assert http('/photo/a.JPG', Host='example.com')[0] == 403
         assert http('/api/focus', b'{"on": true}', Content_Type=kind)[0] == 200 and cam.buttons[a.HALF_PRESS]
         assert http('/api/set', b'{"code": 53777, "value": 2}', Content_Type=kind)[0] == 409
         for bad in (b'', b'[]', b'{}', b'x'):

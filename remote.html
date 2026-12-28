@@ -2,67 +2,161 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="dark">
 <title>A6000 Remote</title>
 <style>
-  :root { --ink: #070708; --card: #0d0d0f; --line: #ffffff17; --raise: #ffffff0f; --text: #f4f4f5; --quiet: #94949c;
-          --teal: #5ee6d0; --rec: #ff453a; --warn: #ffb340; --serif: ui-serif, "New York", Georgia, serif; color-scheme: dark }
-  * { box-sizing: border-box }
+  /* The back of an A6000: black body, white print, orange for what you are changing, green for focus, red for REC. */
+  :root { --body: #0f0f11; --key: #1c1c20; --key-hi: #2a2a30; --line: #ffffff1c; --text: #ededf0; --quiet: #9d9da6;
+          --orange: #ff8a1f; --green: #4fd566; --rec: #ff453a; --warn: #ffb340; --grip: 340px }
+  * { box-sizing: border-box; margin: 0 }
   [hidden] { display: none !important }
-  body { margin: 0; height: 100vh; display: flex; gap: 12px; padding: 12px; background: var(--ink); color: var(--text);
-         font: 13px/1.4 -apple-system, system-ui, sans-serif; user-select: none; -webkit-user-select: none }
-  h2 { font-size: 13px; font-weight: 600; margin: 0 }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex;
-          flex-direction: column; gap: 10px; flex-shrink: 0 }
-
-  main { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center;
-         background: #000; border: 1px solid var(--line); border-radius: 14px; overflow: hidden }
-  video, #frame { width: 100%; height: 100%; object-fit: contain }
-  #hint { position: absolute; max-width: 24em; padding: 1em; text-align: center; color: var(--quiet); font: 17px/1.45 var(--serif) }
-  #rec { position: absolute; top: 12px; left: 12px; background: var(--rec); color: #fff; padding: 3px 12px; border-radius: 99px; font-weight: 600 }
-
-  aside { width: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; scrollbar-width: none }
-  header { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 4px }
-  h1 { font: 500 22px var(--serif); margin: 0 }
-  #status { color: var(--quiet) }
-  #status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 99px; margin-right: 6px; background: #55555c }
-  #status.on::before { background: var(--teal); box-shadow: 0 0 8px var(--teal) }
-  #message { border: 1px solid #ffb3404d; background: #ffb34014; color: var(--warn); padding: 9px 12px; border-radius: 12px }
-
-  button, select { font: inherit; color: inherit; background: var(--raise); border: 1px solid var(--line); border-radius: 99px; padding: 7px 12px }
-  button:hover:enabled { background: #ffffff1f }
+  body { height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) var(--grip); background: var(--body); color: var(--text);
+         font: 13px/1.4 -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow: hidden;
+         user-select: none; -webkit-user-select: none }
+  ::selection { background: #ff8a1f55 }
+  * { scrollbar-width: thin; scrollbar-color: #ffffff24 transparent }
+  :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px }
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+  button, select { font: inherit; color: inherit; background: var(--key); border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px }
+  button { cursor: default; transition: background-color .12s, transform .08s }
+  button:hover:enabled { background: var(--key-hi) }
+  button:active:enabled { transform: translateY(1px) }
   button:disabled, select:disabled { opacity: .38 }
-  :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px }
-  button[aria-pressed="true"] { border-color: var(--teal); color: var(--teal) }
-  .row { display: flex; gap: 8px; flex-shrink: 0 }
-  .row > button { flex: 1; padding: 10px }
-  button.primary { background: #f4f4f5; color: #0a0a0b; border-color: transparent; font-weight: 600 }
-  button.primary:hover:enabled { background: #fff }
-  #shutter { padding: 13px; font-size: 14px; flex-shrink: 0 }
-  #focus.locked { border-color: var(--teal); color: var(--teal) }
-  #focus.failed { border-color: var(--rec); color: var(--rec) }
-  #movie.recording { background: var(--rec); border-color: transparent; color: #fff; font-weight: 600 }
+  button[aria-pressed="true"], button[aria-checked="true"] { color: var(--orange); border-color: var(--orange) }
 
-  #exposure { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; border-color: #5ee6d066;
-              box-shadow: 0 0 18px #5ee6d01f, inset 0 0 26px #5ee6d012 }
-  .dial { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
-  .dial output { font: 500 28px/1.15 var(--serif); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap }
-  .dial span { color: var(--quiet) }
-  .dial div { display: flex; gap: 6px; margin-top: 4px }
-  .dial button { flex: 1; padding: 3px; font-size: 15px }
+  /* ---- the screen ---- */
+  main { position: relative; margin: 12px 0 12px 12px; background: #000; border-radius: 10px; overflow: hidden; min-height: 0;
+         box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--line) }
+  #view, #view > * { position: absolute; inset: 0; width: 100%; height: 100% }
+  #view > * { object-fit: contain }
+  #view { transform-origin: 50% 50% }
+  main.zoomed { cursor: grab }
+  #hint { position: absolute; inset: 0; display: grid; place-content: center; padding: 2em; text-align: center; color: var(--quiet); font-size: 16px; text-wrap: balance; pointer-events: none }
+  .osd { position: absolute; text-shadow: 0 1px 3px #000, 0 0 2px #000; font-weight: 600 }
+  #osdTop { top: 12px; left: 14px; display: flex; gap: 14px; align-items: center }
+  #osdMode { border: 1.5px solid; border-radius: 5px; padding: 0 6px }
+  #rec { color: #fff; background: #c8102e; text-shadow: none; border-radius: 5px; padding: 0 8px }
+  #osdBottom { left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 26px 14px 8px; background: linear-gradient(transparent, #000b) }
+  #osdBottom button { background: none; border-color: transparent; font: 600 19px/1.2 -apple-system, system-ui, sans-serif; padding: 2px 8px; white-space: nowrap }
+  #osdBottom button:disabled { opacity: .55 }
+  #osdBottom button[aria-checked="true"] { color: var(--orange) }
+  #ruler { width: 190px; height: 26px; overflow: visible; stroke-width: 1.5 }
+  #ruler text { font: 600 10px -apple-system, sans-serif; fill: currentColor; stroke: none; text-anchor: middle }
+  #ruler #evMark { fill: var(--orange); stroke: none }
+  #histogram { left: 14px; bottom: 52px; width: 192px; height: 80px; background: #0009; border-radius: 6px }
+  #brackets { position: absolute; left: 50%; top: 50%; width: 120px; height: 90px; margin: -45px 0 0 -60px; pointer-events: none; color: var(--green);
+              background: linear-gradient(currentColor 0 0) 0 0, linear-gradient(currentColor 0 0) 0 0, linear-gradient(currentColor 0 0) 100% 0, linear-gradient(currentColor 0 0) 100% 0,
+                          linear-gradient(currentColor 0 0) 0 100%, linear-gradient(currentColor 0 0) 0 100%, linear-gradient(currentColor 0 0) 100% 100%, linear-gradient(currentColor 0 0) 100% 100%;
+              background-repeat: no-repeat; background-size: 22px 2px, 2px 22px; display: none }
+  #brackets.locked { display: block } #brackets.failed { display: block; color: var(--rec) }
+  #tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: #000a; opacity: .7; transition: opacity .15s }
+  #tools:hover, #tools:focus-within { opacity: 1 }
+  #tools button { background: none; border-color: transparent; padding: 5px 8px; display: flex; align-items: center; gap: 4px; min-height: 30px }
+  #tools button[aria-pressed="true"] { background: #ff8a1f26 }
+  #toast { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); padding: 7px 14px; border-radius: 9px; background: #000d; border: 1px solid var(--line); white-space: nowrap }
+  #toast.error { color: var(--warn); border-color: #ffb34066; white-space: normal; width: max-content; max-width: 80% }
 
-  .setting { display: flex; align-items: center; justify-content: space-between; gap: 8px }
-  .setting label { color: var(--quiet) }
-  .setting select { width: 170px; border-radius: 9px; padding: 5px 8px }
-  #tabletStatus { color: var(--quiet) }
-  #files { margin: 0; padding: 0; list-style: none; color: var(--quiet) }
-  small { color: var(--quiet); overflow-wrap: anywhere }
+  .sheet { position: absolute; left: 12px; right: 12px; bottom: 12px; max-height: calc(100% - 24px); overflow: auto; background: #101013f2; border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: 0 18px 40px #000c }
+  .sheet h2 { font-size: 15px; margin-bottom: 10px }
+  #fnTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px }
+  .tile { position: relative; background: var(--key); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; min-width: 0 }
+  .tile label { display: block; color: var(--quiet) }
+  .tile output { display: block; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .tile select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }
+  .tile:focus-within { outline: 2px solid var(--orange) }
+  .tile:has(select:disabled) { opacity: .4 }
+  .tile:hover:not(:has(select:disabled)) { background: var(--key-hi) }
+  #menu { left: auto; top: 12px; width: min(360px, calc(100% - 24px)) }
+  #menu section { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line) }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+  .line > button { flex: 1 }
+  .line > h3 { font-size: 13px; flex: 1 }
+  .line > h3 + button { flex: 0 0 auto }
+  small, #tabletStatus { color: var(--quiet); overflow-wrap: anywhere; font-size: 12px }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px }
+  dt { font-weight: 600 } dd { color: var(--quiet) }
+
+  #playback { position: absolute; inset: 0; background: #000; display: flex; flex-direction: column }
+  #playback img { flex: 1; min-height: 0; object-fit: contain; width: 100% }
+  #playback p { flex: 1; display: grid; place-content: center; text-align: center; color: var(--quiet); padding: 2em }
+  #playback nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px }
+
+  /* ---- the grip ---- */
+  aside { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 10px; padding: 14px 18px; min-height: 0; overflow-y: auto }
+  header { display: flex; justify-content: flex-end; align-items: center; color: var(--quiet); min-height: 18px }
+  #status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 99px; margin-right: 6px; background: #5a5a62 }
+  #status.on::before { background: var(--green) }
+  #release { display: flex; align-items: center; justify-content: space-between }
+  .round { border-radius: 50%; padding: 0; display: grid; place-items: center; width: 54px; height: 54px; font-weight: 700; box-shadow: 0 4px 10px #0009, inset 0 1px 0 #ffffff1a }
+  #shutter { width: 86px; height: 86px; border: 6px solid #232327; background: radial-gradient(circle at 36% 30%, #fafafa, #b6b7bd 55%, #6c6d74); box-shadow: 0 0 0 1px var(--line), 0 6px 14px #000a }
+  #shutter:hover:enabled { filter: brightness(1.08); background: radial-gradient(circle at 36% 30%, #fff, #c6c7cd 55%, #7c7d84) }
+  #movie i { width: 18px; height: 18px; border-radius: 50%; background: var(--rec) }
+  #movie.recording { border-color: var(--rec) } #movie.recording i { border-radius: 4px }
+  #focus.locked { color: var(--green); border-color: var(--green) }
+  #focus.failed { color: var(--rec); border-color: var(--rec) }
+  #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+  #keys button { font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 6px }
+  #playKey img { width: 34px; height: 24px; object-fit: cover; border-radius: 3px }
+  #playKey:has(img:not([hidden])) svg { display: none }
+
+  #readouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
+  .readout { background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--quiet) }
+  .readout:hover:enabled, .readout[aria-checked="true"] { background: none }
+  .readout b { width: 66px; height: 66px; border-radius: 50%; border: 2px solid var(--line); background: var(--key); display: grid; place-items: center; color: var(--text); font-size: 15px; white-space: nowrap; position: relative }
+  .readout[aria-checked="true"] { color: var(--orange) }
+  .readout[aria-checked="true"] b { border-color: var(--orange) }
+  .readout.locked b { border-style: dashed; color: var(--quiet) }
+  .readout b[data-pending]::after { content: attr(data-pending); position: absolute; top: -4px; right: -6px; background: var(--orange); color: #000; border-radius: 99px; font-size: 11px; padding: 0 5px }
+
+  #wheelBox { position: relative; width: 300px; height: 300px; flex: none; align-self: center }
+  .around { position: absolute; background: none; border-color: transparent; font-weight: 700; padding: 3px 6px; z-index: 1 }
+  .around.n { top: 0; left: 50%; translate: -50% } .around.s { bottom: 0; left: 50%; translate: -50% }
+  .around.w { left: 0; top: 50%; translate: 0 -50% } .around.e { right: 0; top: 50%; translate: 0 -50% }
+  #wheel { position: absolute; inset: 34px; border-radius: 50%; touch-action: none; cursor: grab; box-shadow: 0 10px 24px #000b }
+  #wheel:active { cursor: grabbing }
+  #ring { position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(#56565e 0 1.6deg, #1a1a1d 1.6deg 5deg); transition: rotate .16s cubic-bezier(.2,.8,.2,1) }
+  #ring::after { content: ""; position: absolute; left: 50%; top: 5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--orange) }
+  #hub { position: absolute; inset: 24px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #2b2b31, #121214 70%); box-shadow: 0 0 0 4px #0b0b0d, inset 0 1px 0 #ffffff1f;
+         display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none }
+  #hubValue { font-size: 38px; font-weight: 600; line-height: 1.1; white-space: nowrap }
+  #hubLabel { color: var(--quiet) }
+  #hubPending { color: var(--orange); font-weight: 600; min-height: 1.4em }
+
+  /* ---- layout B: the picture fills the window, the wheel sits half over its right edge ---- */
+  body.b { grid-template-columns: minmax(0, 1fr) }
+  body.b main { margin: 0; border-radius: 0; box-shadow: none; grid-area: 1 / 1 }
+  body.b aside { position: fixed; inset: 0; display: block; padding: 0; overflow: hidden; pointer-events: none }
+  body.b aside > * { position: absolute; pointer-events: auto }
+  body.b header { left: 16px; bottom: 16px; text-shadow: 0 1px 3px #000 }
+  body.b #message { left: 16px; bottom: 44px; max-width: 280px }
+  body.b #readouts { left: 14px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 12px; padding: 10px 6px; border-radius: 16px; background: #000a }
+  body.b #wheelBox { position: absolute; right: -96px; top: 50%; translate: 0 -50% }
+  body.b .around { display: none }
+  body.b #hub { inset: 30px; padding-right: 36px }
+  body.b #hubValue { font-size: 30px }
+  body.b #release { left: 50%; bottom: 14px; translate: -50%; gap: 22px }
+  body.b #shutter { width: 70px; height: 70px }
+  body.b #keys { right: 16px; bottom: 16px; width: 270px }
+  body.b #osdBottom { display: none }
+  body.b #tools { left: 50%; right: auto; translate: -50% }
+  body.b #histogram { left: 108px; bottom: 16px }
+  body.b .sheet { bottom: 100px; left: 110px; right: 110px }
+  body.b #menu { left: auto; right: 12px; top: 12px }
+
+  #message { border: 1px solid #ffb34055; background: #17120a; color: var(--warn); padding: 9px 12px; border-radius: 9px }
+
+  /* DISP: 1 hides what is written on the picture, 2 shows the picture alone */
+  body.disp1 .osd, body.disp2 .osd, body.disp2 #tools, body.disp2 #brackets { display: none }
+  body.disp2 { grid-template-columns: minmax(0, 1fr) }
+  body.disp2 main { margin: 0; border-radius: 0; box-shadow: none; cursor: pointer }
+  body.disp2 aside { display: none }
 
   /* connection guide: the camera in the dark, shown while none is found */
   #guide { position: absolute; inset: 0; display: flex; gap: 20px; padding: 18px 20px; overflow: auto; background: radial-gradient(ellipse at 66% 50%, #2b2f34, #000 72%) }
   #guide[hidden] { display: none }
   #steps { flex: 0 0 270px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px }
-  #steps h2 { font: 500 26px/1.15 var(--serif) }
-  #steps ol { margin: 0; padding-left: 18px; color: var(--quiet); display: flex; flex-direction: column; gap: 6px }
+  #steps h2 { font-size: 24px; line-height: 1.15; text-wrap: balance }
+  #steps ol { padding-left: 18px; color: var(--quiet); display: flex; flex-direction: column; gap: 6px }
   #steps b { color: var(--text); font-weight: 600 }
   #steps li.now, #steps li.now b { color: var(--warn) }
   #steps li.done { text-decoration: line-through; opacity: .6 }
@@ -74,32 +168,107 @@
   .pin { position: absolute; left: 66%; transform: translateY(-50%); display: flex; align-items: center; white-space: nowrap; color: var(--quiet) }
   .pin::before { content: ''; width: 100px; height: 2px; background: currentColor }
   .pin span { padding: 7px 12px; border-radius: 10px; background: #000; border: 1px solid }
-  .pin b { display: block; font: 500 17px var(--serif); color: var(--text) }
-  #pinUsb { top: 57%; color: var(--teal) }
+  .pin b { display: block; font-size: 16px; color: var(--text) }
+  #pinUsb { top: 57%; color: var(--orange) }
   #pinHdmi { top: 77%; color: #dcbb7a }
-  .pin small { font-size: inherit; color: var(--quiet) }
-  #help { position: absolute; right: 12px; bottom: 12px }
-  body.menu #guide, body.menu #help { display: none }
+  .pin small { display: block }
+  #help { position: absolute; right: 12px; bottom: 52px }
+  body:has(#guide:not([hidden])) .osd, body:has(#guide:not([hidden])) #tools, body.b:has(#guide:not([hidden])) #readouts, body.b:has(#guide:not([hidden])) #wheelBox { display: none }
 
-  /* narrow window: controls below the picture */
-  @media (max-width: 700px) { body { flex-direction: column; height: auto } main { aspect-ratio: 16 / 9; flex: none } aside { width: auto }
-    main:has(#guide:not([hidden])) { aspect-ratio: auto; height: 820px }
-    #guide { flex-direction: column } #steps { flex: none } #photos { flex: none; height: 440px } }
-
-  /* menu bar popover */
-  body.menu { flex-direction: column; gap: 10px; height: 100vh; overflow-y: auto }
-  body.menu main { flex: none; aspect-ratio: 16 / 9 }
+  /* narrow window and menu bar popover: picture on top, grip below */
+  @media (max-width: 700px) { body:not(.b) { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; height: auto; min-height: 100vh; overflow: auto }
+    body:not(.b) main { margin: 12px; aspect-ratio: 16 / 9 } body:not(.b) main:has(#guide:not([hidden])) { aspect-ratio: auto; height: 820px }
+    #guide { flex-direction: column } #steps { flex: none } #photos { flex: none; height: 440px } #ruler { display: none } }
+  body.menu { display: flex; flex-direction: column; overflow-y: auto }
+  body.menu main { margin: 10px 10px 0; aspect-ratio: 16 / 9; flex: none }
+  body.menu aside { overflow: visible; flex: none; gap: 14px }
+  body.menu #tools, body.menu #guide, body.menu #help, body.menu #osdBottom, body.menu #histogram { display: none }
+  body.menu #wheelBox { width: 260px; height: 260px }
   body.menu #hint { font-size: 14px }
-  body.menu aside { width: auto; flex: none; overflow: visible }
-  body.menu .menu-hide, body.menu header h1 { display: none }
-  body.menu .card { padding: 12px }
-  body.menu .dial output { font-size: 22px }
+  body.menu .sheet { position: fixed; top: 10px; bottom: 10px; left: 10px; right: 10px; width: auto; max-height: none; z-index: 2 }
+  body.menu #playback { position: fixed; z-index: 2 }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 </style>
-<main aria-label="Live picture">
-  <video id="video" autoplay muted playsinline></video>
-  <canvas id="frame" role="img" aria-label="Live picture from the camera" hidden></canvas>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14M15 5v14M3 9.7h18M3 14.3h18"/></symbol>
+  <symbol id="i-histogram" viewBox="0 0 24 24"><path d="M3 20h18M5 20v-4M9 20V9M13 20V5M17 20v-8"/></symbol>
+  <symbol id="i-peaking" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="i-zebra" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM5 19 17 5M11 19 21 7.5M3 14l8-9"/></symbol>
+  <symbol id="i-mirror" viewBox="0 0 24 24"><path d="M12 3v18M8.5 8 3 17h5.5zM15.5 8 21 17h-5.5z"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5M8 10.5h5M10.5 8v5"/></symbol>
+  <symbol id="i-clean" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-layout" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM15 5v14"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><path d="M9 8h11v11H9zM6 16V5h11"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM10 9l5 3-5 3z"/></symbol>
+</svg>
+
+<main id="screen" aria-label="Live picture">
+  <div id="view">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="frame" role="img" aria-label="Live picture from the camera" hidden></canvas>
+    <canvas id="marks" aria-hidden="true" width="960" height="540"></canvas>
+  </div>
   <div id="hint"></div>
-  <div id="rec" hidden>REC</div>
+  <div id="brackets" aria-hidden="true"></div>
+  <div id="osdTop" class="osd"><span id="osdMode" hidden></span><span id="osdQuality"></span><span id="osdFocus"></span><span id="rec" hidden>REC <time id="recTime">0:00</time></span></div>
+  <canvas id="histogram" class="osd" width="192" height="80" role="img" aria-label="Brightness histogram" hidden></canvas>
+  <div id="osdBottom" class="osd" role="radiogroup" aria-label="Exposure">
+    <button role="radio" data-code="53773" aria-label="Shutter">–</button>
+    <button role="radio" data-code="20487" aria-label="Aperture">–</button>
+    <button role="radio" data-code="20496" aria-label="Exposure compensation">
+      <svg id="ruler" viewBox="0 0 190 26" aria-hidden="true"></svg></button>
+    <button role="radio" data-code="53790" aria-label="ISO">–</button>
+  </div>
+  <div id="tools" role="toolbar" aria-label="View tools">
+    <button data-tool="grid" aria-pressed="false" aria-label="Grid" title="Grid (G)"><svg><use href="#i-grid"/></svg></button>
+    <button data-tool="histogram" aria-pressed="false" aria-label="Histogram" title="Histogram (H)"><svg><use href="#i-histogram"/></svg></button>
+    <button data-tool="peaking" aria-pressed="false" aria-label="Focus peaking" title="Focus peaking: marks what is sharp (P)"><svg><use href="#i-peaking"/></svg></button>
+    <button data-tool="zebra" aria-pressed="false" aria-label="Zebra" title="Zebra: stripes on what is blown out (Z)"><svg><use href="#i-zebra"/></svg></button>
+    <button data-tool="mirror" aria-pressed="false" aria-label="Mirror this view" title="Mirror this view (X)"><svg><use href="#i-mirror"/></svg></button>
+    <button id="zoom" aria-label="Magnify" title="Magnify to check focus, drag to move (+ and -)"><svg><use href="#i-zoom"/></svg><span id="zoomText"></span></button>
+    <button id="clean" aria-label="Picture only" title="Picture only (D)"><svg><use href="#i-clean"/></svg></button>
+    <button id="layout" aria-label="Other layout" title="Other layout (L)"><svg><use href="#i-layout"/></svg></button>
+  </div>
+  <div id="toast" role="status" hidden></div>
+
+  <section id="fn" class="sheet" aria-label="Camera settings" hidden>
+    <h2>Camera settings</h2>
+    <div id="fnTiles"></div>
+    <p id="fnEmpty"><small>Connect the camera by USB to change its settings.</small></p>
+  </section>
+  <section id="menu" class="sheet" aria-label="Menu" hidden>
+    <h2>Menu</h2>
+    <section id="tablet" hidden>
+      <div class="line"><h3>Teleprompter tablet</h3><button id="tabletOn" aria-pressed="false">Off</button></div>
+      <span id="tabletStatus" role="status"></span>
+      <div class="line">
+        <button id="mirrorH" aria-pressed="false">Flip left-right</button>
+        <button id="mirrorV" aria-pressed="false">Flip up-down</button>
+        <button id="rotate">Rotate 0°</button>
+      </div>
+    </section>
+    <section id="sourceRow"><div class="line"><label for="source">Preview from</label><select id="source"></select></div></section>
+    <section>
+      <small>For video calls, pick the capture card as the camera in Zoom, Teams or OBS. Exposure and white balance set here show up there. Grid, zoom and the other view tools stay in this window.</small>
+      <small id="folder"></small>
+    </section>
+    <section>
+      <dl>
+        <dt>Space</dt><dd>Take photo</dd><dt>R</dt><dd>Record movie</dd><dt>A, held</dt><dd>Autofocus</dd>
+        <dt>1 to 4</dt><dd>Shutter, aperture, ISO, EV</dd><dt>↑ ↓</dt><dd>Turn the wheel</dd><dt>F, M</dt><dd>Camera settings, menu</dd>
+        <dt>G H P Z X</dt><dd>View tools</dd><dt>D, L</dt><dd>Display, layout</dd>
+      </dl>
+    </section>
+    <div class="line" id="menuActions" hidden><button id="open">Open full app</button><button id="quit">Quit</button></div>
+  </section>
+  <section id="playback" aria-label="Playback" hidden>
+    <img id="shot" alt="">
+    <p id="noShot" hidden></p>
+    <nav><button id="older">Older</button><span id="shotName"></span><button id="newer">Newer</button><button id="closePlayback">Back to live</button></nav>
+  </section>
+
   <section id="guide" aria-label="How to connect the camera" hidden>
     <div id="steps">
       <h2 id="guideTitle">Connect your A6000</h2>
@@ -124,45 +293,46 @@
   </section>
   <button id="help" hidden>Connection help</button>
 </main>
-<aside>
-  <header><h1>A6000</h1><span id="status" role="status">Not connected</span></header>
+
+<aside aria-label="Camera controls">
+  <header><span id="status" role="status">Not connected</span></header>
   <div id="message" role="status" hidden></div>
-
-  <section class="card" id="exposure" aria-label="Exposure"></section>
-
-  <button id="shutter" class="primary" title="Space">Take photo</button>
-  <div class="row">
-    <button id="focus" title="Hold to focus">Focus (hold)</button>
-    <button id="movie">Record movie</button>
+  <div id="release">
+    <button id="focus" class="round" title="Hold to focus (A)" aria-label="Autofocus, hold">AF</button>
+    <button id="shutter" class="round" title="Take photo (Space)" aria-label="Take photo"></button>
+    <button id="movie" class="round" title="Record movie (R)" aria-label="Record movie"><i></i></button>
   </div>
-
-  <section class="card" id="tablet" hidden>
-    <div class="setting"><h2>Teleprompter tablet</h2><button id="tabletOn" aria-pressed="false">Off</button></div>
-    <span id="tabletStatus" role="status"></span>
-    <div class="row">
-      <button id="mirrorH" aria-pressed="false">Mirror ↔</button>
-      <button id="mirrorV" aria-pressed="false">Mirror ↕</button>
-      <button id="rotate">Rotate 0°</button>
+  <div id="keys">
+    <button id="menuKey" aria-expanded="false" title="Menu (M)">MENU</button>
+    <button id="fnKey" aria-expanded="false" title="Camera settings (F)">Fn</button>
+    <button id="playKey" title="Playback" aria-label="Playback"><svg><use href="#i-play"/></svg><img id="thumb" alt="" hidden></button>
+  </div>
+  <div id="readouts" role="radiogroup" aria-label="What the wheel changes"></div>
+  <div id="wheelBox">
+    <button class="around n" id="dispKey" title="Display (D)">DISP</button>
+    <button class="around e" data-pick="53790">ISO</button>
+    <button class="around s" data-pick="20496">EV</button>
+    <button class="around w" id="driveKey" aria-label="Drive mode" title="Drive mode"><svg><use href="#i-drive"/></svg></button>
+    <div id="wheel" role="slider" tabindex="0" aria-label="Control wheel">
+      <div id="ring"></div>
+      <div id="hub"><output id="hubValue">–</output><span id="hubLabel">Shutter</span><span id="hubPending"></span></div>
     </div>
-  </section>
-
-  <section class="card menu-hide" id="picture" hidden><h2>Picture</h2></section>
-  <section class="card menu-hide" id="drive" hidden><h2>Focus and drive</h2></section>
-
-  <div class="row" id="menuActions" hidden><button id="open">Open full app</button><button id="quit">Quit</button></div>
-
-  <section class="card menu-hide">
-    <div class="setting" id="sourceRow"><label for="source">Preview</label><select id="source"></select></div>
-    <ul id="files"></ul>
-    <small id="folder"></small>
-  </section>
+  </div>
 </aside>
+
 <script>
 const $ = id => document.getElementById(id)
+const all = selector => document.querySelectorAll(selector)
+const app = window.APP          // set by the Mac app; absent in an ordinary browser
+const menuMode = new URLSearchParams(location.search).has('menu')
+const sleep = ms => new Promise(done => setTimeout(done, ms))
+const SHUTTER = 0xd20d, APERTURE = 0x5007, ISO = 0xd21e, EV = 0x5010
+const DIALS = [[SHUTTER, 'Shutter'], [APERTURE, 'Aperture'], [ISO, 'ISO'], [EV, 'EV']]
+let state = {}, busy = false, failure = '', selected = SHUTTER
 
-// the connection guide, shown while no camera is found
+// ---- the connection guide, shown while no camera is found
 let dismissed = false
-function showGuide(state) {
+function showGuide() {
   const message = state.message || ''
   const wrongMode = message.startsWith('The camera is in the wrong USB mode')
   const missing = !state.connected && (wrongMode || message.startsWith('No camera found') || message.startsWith('Connection lost'))
@@ -175,10 +345,6 @@ function showGuide(state) {
 }
 $('hideGuide').onclick = () => { dismissed = true; $('guide').hidden = true; $('help').hidden = false }
 $('help').onclick = () => { dismissed = false; $('guide').hidden = false; $('help').hidden = true }
-const app = window.APP          // set by the Mac app; absent in an ordinary browser
-const menu = new URLSearchParams(location.search).has('menu')
-let state = {}, busy = false, failure = ''
-if (menu) { document.body.classList.add('menu'); $('menuActions').hidden = false }
 
 // ---- camera control
 async function api(path, body) {
@@ -192,12 +358,6 @@ async function act(path, body) {
   try { state = await api(path, body) } catch (e) { failure = e.message }
   busy = false; show()
 }
-// A step locks nothing: every click is sent at once and the value follows.
-async function step(code, direction) {
-  failure = ''
-  try { state = await api('step', { code, direction }) } catch (e) { failure = e.message }
-  show()
-}
 async function refresh() {
   if (!busy) try {
     const s = await api('state')
@@ -206,72 +366,171 @@ async function refresh() {
   setTimeout(refresh, 200)
 }
 
-const DIALS = [[0xd20d, 'Shutter'], [0x5007, 'Aperture'], [0xd21e, 'ISO'], [0x5010, 'Exposure comp.']]
-const DRIVE = [0x500a, 0x5013]
-for (const [code, label] of DIALS) {
-  const dial = document.createElement('div'); dial.className = 'dial'; dial.id = 'p' + code
-  const name = Object.assign(document.createElement('span'), { textContent: label })
-  const value = Object.assign(document.createElement('output'), { textContent: '–' })
-  const buttons = document.createElement('div')
-  buttons.append(...[['−', -1, 'down'], ['+', 1, 'up']].map(([text, direction, word]) => Object.assign(document.createElement('button'),
-    { textContent: text, ariaLabel: label + ' ' + word, disabled: true, onclick: () => step(code, direction) })))
-  dial.append(name, value, buttons)
-  $('exposure').append(dial)
+// Turns are taken at once and sent to the camera one after another; opposite turns cancel out.
+const pending = new Map()
+let sending = false
+const setting = code => (state.settings || []).find(s => s.code === code)
+function turn(code, direction) {
+  if (!state.connected || !setting(code)?.enabled) return
+  pending.set(code, Math.max(-15, Math.min(15, (pending.get(code) || 0) + direction)))
+  angle += direction * 15
+  $('ring').style.rotate = angle + 'deg'
+  show(); send()
 }
+async function send() {
+  if (sending) return
+  sending = true; failure = ''
+  for (let next; (next = [...pending].find(([, n]) => n));) {
+    const [code, n] = next, direction = Math.sign(n)
+    pending.set(code, n - direction)
+    try { state = await api('step', { code, direction }) } catch (e) { failure = e.message; pending.clear() }
+    show()
+  }
+  sending = false
+}
+function select(code) { selected = code; show() }
+
+for (const [code, label] of DIALS) {
+  const button = Object.assign(document.createElement('button'), { className: 'readout', id: 'p' + code, onclick: () => select(code) })
+  button.setAttribute('role', 'radio')
+  button.append(document.createElement('b'), label)
+  $('readouts').append(button)
+}
+for (const b of all('#osdBottom button, [data-pick]')) b.onclick = () => select(+(b.dataset.code || b.dataset.pick))
+
+// Scrolling over a value changes it directly
+let scrolled = 0
+function scroll(e, code) {
+  e.preventDefault()
+  scrolled += -e.deltaY || e.deltaX
+  if (Math.abs(scrolled) < 30) return
+  select(code); turn(code, Math.sign(scrolled)); scrolled = 0
+}
+for (const b of all('.readout')) b.addEventListener('wheel', e => scroll(e, +b.id.slice(1)), { passive: false })
+for (const b of all('#osdBottom button')) b.addEventListener('wheel', e => scroll(e, +b.dataset.code), { passive: false })
+
+// The control wheel: drag it round, scroll over it, or use the arrow keys
+let angle = 0, grabbed = null
+const wheel = $('wheel')
+const bearing = e => { const r = wheel.getBoundingClientRect(); return Math.atan2(e.clientY - r.y - r.height / 2, e.clientX - r.x - r.width / 2) * 180 / Math.PI }
+wheel.onpointerdown = e => { wheel.setPointerCapture(e.pointerId); grabbed = bearing(e) }
+wheel.onpointermove = e => {
+  if (grabbed === null) return
+  const moved = ((bearing(e) - grabbed + 540) % 360) - 180
+  if (Math.abs(moved) < 18) return
+  grabbed = bearing(e); turn(selected, Math.sign(moved))
+}
+wheel.onpointerup = wheel.onpointercancel = () => grabbed = null
+wheel.addEventListener('wheel', e => scroll(e, selected), { passive: false })
+
+// ---- what the camera says
+let lastFile, recordingSince = 0
+const ruler = $('ruler')
+ruler.innerHTML = [-3, -2, -1, 0, 1, 2, 3].map(n => `<text x="${95 + n * 30}" y="9">${n > 0 ? '+' + n : n}</text><path d="M${95 + n * 30} 13v6"/>`).join('')
+  + '<path d="' + Array.from({ length: 19 }, (_, i) => `M${5 + i * 10} 16v3`).join('') + '"/><path id="evMark" d="M0 20l4 6h-8z"/>'
+const choiceText = code => { const s = setting(code); return s?.choices.find(c => c[0] === s.value)?.[1] || '' }
 
 function show() {
   const off = busy || !state.connected
   $('status').textContent = !state.connected ? 'Not connected' :
-    state.mode + (state.battery >= 0 ? ', ' + state.battery + ' % battery' : '')
+    'Connected' + (state.battery >= 0 ? ', ' + state.battery + ' % battery' : '')
   $('status').className = state.connected ? 'on' : ''
-  const text = failure || state.message || (state.waiting ? 'Transferring photo ...' : '')
+  const text = state.message || (state.waiting ? 'Transferring photo ...' : '')
   $('message').hidden = !text; $('message').textContent = text
+
+  if (state.connected && !setting(selected)?.enabled) selected = DIALS.map(d => d[0]).find(c => setting(c)?.enabled) ?? selected
+  for (const [code, label] of DIALS) {
+    const s = setting(code), button = $('p' + code), value = button.firstChild, waiting = pending.get(code)
+    value.textContent = s ? (code === APERTURE ? s.text.replace('f/', '') : s.text) : '–'
+    waiting ? value.dataset.pending = (waiting > 0 ? '+' : '') + waiting : delete value.dataset.pending
+    button.disabled = !state.connected
+    button.classList.toggle('locked', !!s && !s.enabled)
+    button.setAttribute('aria-checked', selected === code)
+    button.title = s && !s.enabled ? label + ' cannot be changed in this mode' : label + ': click, then turn the wheel, or scroll here'
+    if (selected !== code) continue
+    $('hubValue').textContent = s?.text ?? '–'
+    $('hubLabel').textContent = label === 'EV' ? 'Exposure comp.' : label
+    $('hubPending').textContent = waiting ? (waiting > 0 ? '+' : '') + waiting + ' to go' : ''
+    wheel.setAttribute('aria-valuetext', label + ' ' + (s?.text ?? 'not available'))
+  }
+  for (const b of all('#osdBottom button')) {
+    const code = +b.dataset.code, s = setting(code)
+    b.disabled = !s?.enabled
+    b.setAttribute('aria-checked', selected === code)
+    if (code === EV) $('evMark').setAttribute('transform', `translate(${95 + Math.max(-3, Math.min(3, parseFloat(s?.text) || 0)) * 30} 0)`)
+    else b.textContent = !s ? '–' : code === ISO ? 'ISO ' + s.text : s.text
+  }
+  $('driveKey').disabled = !setting(0x5013)?.enabled
+
+  $('osdMode').hidden = !state.connected; $('osdMode').textContent = state.mode || ''
+  $('osdQuality').textContent = choiceText(0x5004); $('osdFocus').textContent = choiceText(0x500a)
+  $('brackets').className = [2, 6].includes(state.focus) ? 'locked' : [3, 7].includes(state.focus) ? 'failed' : ''
+  $('focus').disabled = !state.connected
+  $('focus').className = 'round ' + $('brackets').className
   $('shutter').disabled = off || state.recording
   $('movie').disabled = off
-  $('movie').textContent = state.recording ? 'Stop movie' : 'Record movie'
   $('movie').classList.toggle('recording', !!state.recording)
+  $('movie').setAttribute('aria-label', state.recording ? 'Stop movie' : 'Record movie')
+  recordingSince = state.recording ? recordingSince || Date.now() : 0
   $('rec').hidden = !state.recording
-  $('focus').disabled = !state.connected
-  $('focus').className = [2, 6].includes(state.focus) ? 'locked' : [3, 7].includes(state.focus) ? 'failed' : ''
-  for (const s of state.settings || []) s.choices ? choice(s, off) : dial(s, off)
-  if (!state.connected) {
-    for (const d of $('exposure').children) {
-      d.querySelector('output').textContent = '–'
-      for (const b of d.querySelectorAll('button')) b.disabled = true
-    }
-    for (const row of document.querySelectorAll('.choice')) row.remove()
-  }
-  for (const id of ['picture', 'drive']) $(id).hidden = !$(id).querySelector('.choice')
-  $('files').replaceChildren(...(state.files || []).slice(0, 6).map(f => Object.assign(document.createElement('li'), { textContent: f })))
+  const seconds = Math.round((Date.now() - recordingSince) / 1000)
+  if (state.recording) $('recTime').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+
+  tiles(off)
+  const files = state.files || [], jpegs = files.filter(f => /\.jpg$/i.test(f))
+  if (lastFile !== undefined && files[0] && files[0] !== lastFile) toast('Saved ' + files[0])
+  if (state.connected || files[0]) lastFile = files[0] || null
+  $('thumb').hidden = !jpegs[0]
+  if (jpegs[0] && !$('thumb').src.endsWith('/' + jpegs[0])) $('thumb').src = '/photo/' + jpegs[0]
+  if ($('thumb').complete && !$('thumb').naturalWidth) $('thumb').hidden = true     // unreadable file: keep the play icon
+  if (failure) toast(failure, true)
   $('folder').textContent = state.folder ? 'Photos are saved to ' + state.folder : ''
-  showGuide(state)
+  showGuide()
 }
-function dial(s, off) {
-  const d = $('p' + s.code)
-  if (!d) return
-  d.querySelector('output').textContent = s.text
-  for (const b of d.querySelectorAll('button')) b.disabled = off || !s.enabled
+
+let toastTimer, toastText
+function toast(text, error) {
+  if (error) { if (text === toastText) return; toastText = text }
+  $('toast').textContent = text; $('toast').classList.toggle('error', !!error); $('toast').hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { $('toast').hidden = true; toastText = ''; if (error) failure = '' }, error ? 6000 : 2500)
 }
-function choice(s, off) {
-  let row = $('p' + s.code)
-  if (!row) {
-    row = document.createElement('div'); row.id = 'p' + s.code; row.className = 'setting choice'
-    const select = document.createElement('select'); select.id = 's' + s.code
-    const label = Object.assign(document.createElement('label'), { textContent: s.label, htmlFor: select.id })
-    select.onchange = () => { select.blur(); act('set', { code: s.code, value: +select.value }) }
-    row.append(label, select)
-    $(DRIVE.includes(s.code) ? 'drive' : 'picture').append(row)
-  }
-  const select = row.querySelector('select')
-  if (document.activeElement !== select || busy) {
-    const wanted = JSON.stringify(s.choices)
-    if (select.dataset.choices !== wanted) {
-      select.replaceChildren(...s.choices.map(([v, t]) => new Option(t, v))); select.dataset.choices = wanted
+
+// Fn: every other camera setting as a tile, picked with the system's own list
+function tiles(off) {
+  const settings = (state.connected && state.settings || []).filter(s => s.choices)
+  $('fnEmpty').hidden = settings.length > 0
+  for (const tile of all('.tile')) if (!settings.some(s => 't' + s.code === tile.id)) tile.remove()
+  for (const s of settings) {
+    let tile = $('t' + s.code)
+    if (!tile) {
+      tile = Object.assign(document.createElement('div'), { className: 'tile', id: 't' + s.code })
+      const list = Object.assign(document.createElement('select'), { id: 's' + s.code })
+      list.onchange = () => { list.blur(); act('set', { code: s.code, value: +list.value }) }
+      tile.append(Object.assign(document.createElement('label'), { textContent: s.label, htmlFor: list.id }), document.createElement('output'), list)
+      $('fnTiles').append(tile)
     }
-    select.value = s.value
+    const list = tile.querySelector('select')
+    if (document.activeElement !== list || busy) {
+      const wanted = JSON.stringify(s.choices)
+      if (list.dataset.choices !== wanted) { list.replaceChildren(...s.choices.map(([v, t]) => new Option(t, v))); list.dataset.choices = wanted }
+      list.value = s.value
+    }
+    list.disabled = off || !s.enabled
+    tile.querySelector('output').textContent = s.choices.find(c => c[0] === s.value)?.[1] || '–'
   }
-  select.disabled = off || !s.enabled
 }
+
+// ---- keys on the grip
+function open(id) {
+  for (const [sheet, key] of [['fn', 'fnKey'], ['menu', 'menuKey'], ['playback', 'playKey']]) {
+    const show = sheet === id && $(sheet).hidden
+    $(sheet).hidden = !show; $(key).setAttribute('aria-expanded', show)
+  }
+}
+$('fnKey').onclick = () => open('fn')
+$('menuKey').onclick = () => open('menu')
+$('driveKey').onclick = () => { if ($('fn').hidden) open('fn'); $('s20499')?.focus() }
 $('shutter').onclick = () => act('shutter', {})
 $('movie').onclick = () => act('movie', { on: !state.recording })
 let focusing = false
@@ -280,17 +539,121 @@ $('focus').onpointerdown = e => { $('focus').setPointerCapture(e.pointerId); foc
 $('focus').onpointerup = $('focus').onpointercancel = () => focus(false)
 $('focus').onkeydown = e => { if (['Space', 'Enter'].includes(e.code) && !e.repeat) { e.preventDefault(); focus(true) } }
 $('focus').onkeyup = $('focus').onblur = () => focus(false)
-document.onkeydown = e => {
-  if (e.code !== 'Space' || e.repeat || ['BUTTON', 'SELECT'].includes(e.target.tagName)) return
-  e.preventDefault(); $('shutter').click()
+
+// ---- playback
+let shown = 0
+function playback(step = 0) {
+  const files = state.files || [], jpegs = files.filter(f => /\.jpg$/i.test(f))
+  shown = Math.max(0, Math.min(jpegs.length - 1, shown + step))
+  $('shot').hidden = !jpegs.length; $('noShot').hidden = !!jpegs.length
+  $('noShot').textContent = files.length ? 'RAW photos cannot be shown here. Set Quality to RAW + JPEG under Fn.' : 'No photos taken yet. They appear here as soon as they are saved.'
+  $('older').disabled = shown >= jpegs.length - 1; $('newer').disabled = shown <= 0
+  $('shotName').textContent = jpegs[shown] || ''
+  if (jpegs[shown]) { $('shot').src = '/photo/' + jpegs[shown]; $('shot').alt = 'Photo ' + jpegs[shown] }
 }
+$('playKey').onclick = () => { open('playback'); shown = 0; playback() }
+$('older').onclick = () => playback(1)
+$('newer').onclick = () => playback(-1)
+$('closePlayback').onclick = () => open()
+$('shot').onerror = () => { $('shot').hidden = true; $('noShot').hidden = false; $('noShot').textContent = 'This photo cannot be opened.' }
+
+// ---- view: tools on the picture, display levels, magnifier, layout
+const tools = JSON.parse(localStorage.view || '{}')
+let disp = 0, zoom = 1, pan = [50, 50]
+const save = () => localStorage.view = JSON.stringify(tools)
+function view() {
+  for (const b of all('[data-tool]')) b.setAttribute('aria-pressed', !!tools[b.dataset.tool])
+  document.body.classList.toggle('b', !!tools.b && !menuMode)
+  document.body.classList.toggle('disp1', disp === 1)
+  document.body.classList.toggle('disp2', disp === 2)
+  $('view').style.transform = `scale(${zoom * (tools.mirror ? -1 : 1)}, ${zoom})`
+  $('view').style.transformOrigin = `${tools.mirror && zoom > 1 ? 100 - pan[0] : pan[0]}% ${pan[1]}%`
+  $('screen').classList.toggle('zoomed', zoom > 1)
+  $('zoomText').textContent = zoom > 1 ? zoom + '×' : ''
+  $('histogram').hidden = !tools.histogram
+  marks()
+}
+const toggle = name => { tools[name] = !tools[name]; save(); view() }
+const display = () => { disp = (disp + 1) % 3; view() }
+const magnify = step => { zoom = [1, 2, 4][(([1, 2, 4].indexOf(zoom) + step) % 3 + 3) % 3]; if (zoom === 1) pan = [50, 50]; view() }
+for (const b of all('[data-tool]')) b.onclick = () => toggle(b.dataset.tool)
+$('zoom').onclick = () => magnify(1)
+$('clean').onclick = () => { disp = 2; view() }
+$('layout').onclick = () => toggle('b')
+$('dispKey').onclick = display
+$('screen').addEventListener('click', e => { if (disp === 2) { disp = 0; view(); e.stopPropagation() } }, true)
+let dragged = null
+$('view').onpointerdown = e => { if (zoom > 1) { $('view').setPointerCapture(e.pointerId); dragged = [e.clientX, e.clientY] } }
+$('view').onpointermove = e => {
+  if (!dragged) return
+  const box = $('screen').getBoundingClientRect(), by = [(e.clientX - dragged[0]) / box.width, (e.clientY - dragged[1]) / box.height]
+  pan = pan.map((p, i) => Math.max(0, Math.min(100, p - by[i] * 100 / (zoom - 1))))
+  dragged = [e.clientX, e.clientY]; view()
+}
+$('view').onpointerup = $('view').onpointercancel = () => dragged = null
+
+// Grid, focus peaking, zebra and histogram are worked out from a small copy of the picture
+const small = document.createElement('canvas'), reader = small.getContext('2d', { willReadFrequently: true })
+function marks() {
+  const picture = app ? $('frame') : $('video'), width = picture.videoWidth || picture.width, height = picture.videoHeight || picture.height
+  const layer = $('marks'), paint = layer.getContext('2d')
+  const w = 640, h = width && height && !picture.hidden ? Math.round(w * height / width) : 360
+  if (layer.width !== w || layer.height !== h) Object.assign(layer, { width: w, height: h })
+  paint.clearRect(0, 0, w, h)
+  if (width && !picture.hidden && (tools.peaking || tools.zebra || tools.histogram)) {
+    if (small.width !== w || small.height !== h) Object.assign(small, { width: w, height: h })
+    reader.drawImage(picture, 0, 0, w, h)
+    const data = reader.getImageData(0, 0, w, h).data, light = new Uint8Array(w * h), bins = new Uint32Array(64)
+    for (let i = 0; i < w * h; i++) { light[i] = (data[i * 4] * 54 + data[i * 4 + 1] * 183 + data[i * 4 + 2] * 19) >> 8; bins[light[i] >> 2]++ }
+    if (tools.peaking || tools.zebra) {
+      const out = paint.createImageData(w, h), colour = out.data, phase = Date.now() / 100 | 0
+      for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+        const i = y * w + x
+        if (tools.peaking && Math.abs(light[i + 1] - light[i]) + Math.abs(light[i + w] - light[i]) > 42) colour.set([255, 138, 31, 255], i * 4)
+        else if (tools.zebra && light[i] > 235) colour.set((x + y + phase) % 10 < 5 ? [0, 0, 0, 200] : [255, 255, 255, 200], i * 4)
+      }
+      paint.putImageData(out, 0, 0)
+    }
+    if (tools.histogram) {
+      const graph = $('histogram').getContext('2d'), top = Math.max(...bins.slice(1, 63), 1)
+      graph.clearRect(0, 0, 192, 80)
+      graph.fillStyle = '#ededf0'
+      bins.forEach((n, i) => { const tall = Math.min(1, n / top) * 72; graph.fillRect(i * 3, 80 - tall, 2, tall) })
+    }
+  }
+  if (tools.grid) {
+    paint.strokeStyle = '#ffffff80'; paint.lineWidth = 1
+    paint.beginPath()
+    for (const t of [1 / 3, 2 / 3]) { paint.moveTo(w * t, 0); paint.lineTo(w * t, h); paint.moveTo(0, h * t); paint.lineTo(w, h * t) }
+    paint.moveTo(w / 2 - 10, h / 2); paint.lineTo(w / 2 + 10, h / 2); paint.moveTo(w / 2, h / 2 - 10); paint.lineTo(w / 2, h / 2 + 10)
+    paint.stroke()
+  }
+}
+setInterval(() => { if (!document.hidden && (tools.peaking || tools.zebra || tools.histogram || tools.grid)) marks() }, 100)
+
+// ---- keyboard
+const KEYS = { KeyR: () => $('movie').click(), KeyM: () => open('menu'), KeyF: () => open('fn'), KeyD: display, KeyL: () => toggle('b'),
+  KeyG: () => toggle('grid'), KeyH: () => toggle('histogram'), KeyP: () => toggle('peaking'), KeyZ: () => toggle('zebra'), KeyX: () => toggle('mirror'),
+  Digit1: () => select(SHUTTER), Digit2: () => select(APERTURE), Digit3: () => select(ISO), Digit4: () => select(EV),
+  ArrowUp: () => turn(selected, 1), ArrowRight: () => turn(selected, 1), ArrowDown: () => turn(selected, -1), ArrowLeft: () => turn(selected, -1),
+  Escape: () => { open(); disp = 0; zoom = 1; pan = [50, 50]; view() } }
+document.onkeydown = e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return
+  if (e.key === '+' || e.key === '-') return magnify(e.key === '+' ? 1 : -1)
+  if (e.code === 'KeyA') { e.preventDefault(); return e.repeat || focus(true) }
+  if (e.code === 'Space') {
+    if (e.repeat || e.target.tagName === 'BUTTON') return
+    e.preventDefault(); return $('shutter').click()
+  }
+  if (KEYS[e.code]) { e.preventDefault(); KEYS[e.code]() }
+}
+document.onkeyup = e => { if (e.code === 'KeyA') focus(false) }
+window.onblur = () => focus(false)      // the key may be let go in another window
 
 // ---- preview
 let stream
 const hint = text => { $('hint').textContent = text }
-const sleep = ms => new Promise(done => setTimeout(done, ms))
 
-// In the Mac app the pictures come from the app, which also feeds the tablet
 // The picture is decoded first and then drawn in one go. Swapping an <img> source showed black in between.
 async function paint(canvas, blob) {
   const picture = await createImageBitmap(blob)
@@ -298,21 +661,22 @@ async function paint(canvas, blob) {
   canvas.getContext('2d').drawImage(picture, 0, 0)
   picture.close()
 }
+// In the Mac app the pictures come from the app, which also feeds the tablet
 async function frames() {
   $('video').hidden = true; $('sourceRow').hidden = true
-  const view = $('frame')
+  const frame = $('frame')
   for (let seen = 0; ;) {
     if (document.hidden) { await sleep(300); continue }
     try {
       const r = await fetch(`http://127.0.0.1:${app.frames}/frame/mac?after=${seen}`)
       if (r.status === 200) {
         seen = +r.headers.get('X-Seq')
-        await paint(view, await r.blob())
-        view.hidden = false; hint('')
+        await paint(frame, await r.blob())
+        frame.hidden = false; hint('')
       } else {
-        view.hidden = true; hint(await r.text()); await sleep(700)
+        frame.hidden = true; hint(await r.text()); await sleep(700)
       }
-    } catch { view.hidden = true; hint('No preview from the app.'); await sleep(1000) }
+    } catch { frame.hidden = true; hint('No preview from the app.'); await sleep(1000) }
   }
 }
 
@@ -328,7 +692,7 @@ async function preview() {
     const saved = localStorage.source
     const pick = list.find(d => d.deviceId === saved) || list.find(d => /hdmi|capture|cam link|usb.?video|usb3/i.test(d.label))
     $('source').replaceChildren(new Option('Choose ...', ''), ...list.map(d => new Option(d.label, d.deviceId)))
-    if (!pick) return hint('No HDMI capture card recognised. Connect it, or choose it under "Preview".')
+    if (!pick) return hint('No HDMI capture card recognised. Connect it, or choose it under MENU, "Preview from".')
     $('source').value = pick.deviceId
     await play(pick.deviceId)
   } catch (e) { hint('No preview: ' + e.message + '. Allow the browser to use the camera and reload the page.') }
@@ -340,7 +704,7 @@ async function play(id) {
   $('video').srcObject = stream; hint('')
 }
 
-// ---- Mac app only: tablet display and menu buttons
+// ---- Mac app only: tablet display and menu bar buttons
 const tell = message => window.webkit.messageHandlers.app.postMessage(message)
 window.appState = s => {
   $('tabletOn').textContent = s.on ? 'On' : 'Off'
@@ -350,6 +714,8 @@ window.appState = s => {
   $('mirrorV').setAttribute('aria-pressed', s.mirrorV)
   $('rotate').textContent = `Rotate ${s.turns * 90}°`
 }
+if (menuMode) { document.body.classList.add('menu'); $('menuActions').hidden = false }
+view(); show()
 if (app) {
   $('tablet').hidden = false
   $('tabletOn').onclick = () => tell('tablet')
@@ -365,4 +731,5 @@ if (app) {
 }
 refresh()
 </script>
+</body>
 </html>

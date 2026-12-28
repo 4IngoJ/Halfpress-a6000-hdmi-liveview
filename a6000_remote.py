@@ -482,6 +482,15 @@ def server(session, port):
                         self.answer(200, f.read(), 'image/png')
                 except FileNotFoundError:
                     self.answer(404, {'error': 'not found'})
+            elif self.path.startswith('/photo/'):        # playback: only JPEGs this run has saved
+                name = self.path.removeprefix('/photo/')
+                try:
+                    if name not in session.files or not name.lower().endswith('.jpg'):
+                        raise FileNotFoundError
+                    with open(os.path.join(session.folder, name), 'rb') as f:
+                        self.answer(200, f.read(), 'image/jpeg')
+                except FileNotFoundError:
+                    self.answer(404, {'error': 'not found'})
             elif self.path == '/api/state':
                 self.answer(200, session.state())
             elif self.path == '/api/props':             # everything the camera reports, for bug reports
