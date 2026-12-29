@@ -1,0 +1,17 @@
+name: It works on my camera
+description: Your A6000 starts with the live picture after the change
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you. Issues are public. Never attach your `backup` folder: it contains Sony firmware and the serial number of your camera."
+  - type: textarea
+    id: text
+    attributes:
+      label: "What works, and was anything unclear on the way?"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The app fills this in. Otherwise, name the version of Halfpress and macOS and your capture card.

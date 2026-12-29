@@ -14,11 +14,13 @@ The [risks](../README.md#before-you-change-your-camera) are the same as in the t
 
 ## The pages
 
-- **Home** opens first. It says whether the camera is ready and shows the live picture, your script and your latest photos.
-- **Live** fills the window with the picture. Click shutter, aperture, ISO or exposure compensation and turn the dial by dragging, scrolling or with the arrow keys. Looks save all camera settings under a name. The icons on the right add a grid, crop guides, a histogram, focus peaking, zebra stripes, a mirrored view, a magnifier and a floating self-view.
+- **Home** opens first. It says whether the camera is ready for a call and lists what to check: battery, brightness, shutter speeds that flicker under lamps or blur movement, manual focus and symbols in the picture. Below are the live picture, your script and your latest photos.
+- **Live** fills the window with the picture. Click shutter, aperture, ISO or exposure compensation and turn the dial by dragging, scrolling or with the arrow keys. Looks save all camera settings under a name; Control-Option-L switches to the next one from any app. The icons on the right add a grid, crop guides, a histogram, focus peaking, zebra stripes, a mirrored view, a magnifier and a floating self-view.
 - **Library** shows photos and recordings. Open a photo and click **Edit** to add a LUT (built in or your own `.cube` files), a frame, a social media format and text. Save all of it as a style and use it on the next photo with one click. Under Frame, **Standard frame** makes the current type, width and colour the start of every new edit. **Save picture** writes a new JPEG and leaves the original alone.
 - **Prompter** scrolls your script on a tablet or a second screen, alone or over the camera picture.
 - **Settings** has the capture card, the folder for photos and the version. Click a keyboard shortcut there to change it.
+
+macOS warns you when the camera battery is down to 15 %, if you allow notifications.
 
 The menu bar icon is an outline without a camera, filled with one, and has a dot in the middle during a recording.
 

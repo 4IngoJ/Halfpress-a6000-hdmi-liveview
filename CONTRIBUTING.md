@@ -27,6 +27,7 @@ python3 test_setup.py
 python3 test_a6000_remote.py
 node test_compose.js
 node test_keys.js
+node test_ready.js
 ```
 
 ## Test on a real camera

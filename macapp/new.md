@@ -1,4 +1,6 @@
-- **Fix my camera** works on a real camera. In earlier versions, macOS could keep Halfpress from reaching it. Now macOS asks whether Halfpress may use a removable volume: that is your camera.
-- Halfpress tells you when to press OK on the camera and waits three minutes for it, not 30 seconds.
-- If the access or the OK is missing, Halfpress says what to do.
-- The checklist no longer shows old ticks with a grey button when you open it again.
+- Home tells you what to check before a call: battery, brightness, flicker, motion blur, focus and symbols in the picture. If nothing needs a look, it says so.
+- macOS warns you when the camera battery is down to 15 %, also while another app is in front.
+- Control-Option-L switches to your next look from any app. You can change the key in Settings.
+- The connection guide and Settings say how to keep the camera's symbols out of the picture.
+- The live picture in Halfpress is compressed less.
+- After the camera change, you can report on GitHub that it worked.

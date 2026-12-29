@@ -124,7 +124,7 @@ nonisolated final class FrameServer: Sendable {
                 let image = forTablet ? settings.apply(to: frame.image) : frame.image
                 let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
                 guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                      let jpeg = context.jpegRepresentation(of: image, colorSpace: space, options: [quality: 0.7]) else { break }
+                      let jpeg = context.jpegRepresentation(of: image, colorSpace: space, options: [quality: forTablet ? 0.7 : 0.9]) else { break }
                 return reply("200 OK", type: "image/jpeg", body: jpeg,
                              extra: "X-Seq: \(frame.number)\r\nX-Age: \(Int(frame.age * 1000))\r\nX-Level: \(capture.recorder.level)\r\n")
             }

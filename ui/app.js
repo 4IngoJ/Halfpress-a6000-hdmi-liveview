@@ -12,7 +12,7 @@ const NAMES = { [SHUTTER]: 'Shutter', [APERTURE]: 'Aperture', [ISO]: 'ISO', [EV]
 let state = {}, mac = null, busy = false
 
 // ---- everything that is set here is kept by the camera program, and every window of the app shows the same
-const prefs = { timer: 0, mains: 50, looks: [], view: {}, count: 30, every: 10, styles: [], frame: false, edits: {}, size: 'social', setup: '', intro: '', keys: {} }
+const prefs = { timer: 0, mains: 50, looks: [], view: {}, count: 30, every: 10, styles: [], frame: false, edits: {}, size: 'social', setup: '', intro: '', keys: {}, fine: {}, worked: '' }
 const unsaved = new Set()
 let luts = [], known = 0, saving
 function keep(key) {
@@ -125,7 +125,7 @@ function showDial() {
     b.setAttribute('aria-expanded', selected === code)
     b.setAttribute('aria-label', NAMES[code] + ' ' + b.textContent)
     if (code !== selected) continue
-    const safe = code === SHUTTER ? (prefs.mains === 50 ? ['1/25', '1/50', '1/100'] : ['1/30', '1/60', '1/125']) : []
+    const safe = code === SHUTTER ? SAFE[prefs.mains] : []
     const now = Math.max(0, place(code))
     dial.set(known ? TABLES[code] : null, now, goal?.index ?? now, safe, drawn !== code)
     drawn = code
@@ -181,27 +181,8 @@ let applying = false
 async function wear(look) {
   if (applying || !state.connected) return
   applying = true; toast('Setting ' + look.name + ' ...')
-  const missed = new Set()
-  learn(look.settings[APERTURE])
-  for (const [key, value] of Object.entries(look.settings)) {
-    const s = setting(+key)
-    if (typeof value === 'number' && s?.enabled && s.value !== value) await act('set', { code: +key, value })
-  }
-  for (let round = 0; round < 3; round++) {         // the lens may stop early, or the camera may miss a step
-    missed.clear()
-    for (const [key, value] of Object.entries(look.settings)) {
-      const code = +key, s = setting(code)
-      if (typeof value !== 'string' || !s?.enabled || s.text === value) continue
-      missed.add(NAMES[code])
-      const to = TABLES[code].indexOf(value), from = place(code)
-      if (to >= 0 && from >= 0) turn(code, to - from)
-    }
-    if (!missed.size) break
-    while (sending || goals.size) { await sleep(150); showDial() }
-  }
-  applying = false
-  const wrong = [...missed].filter(name => { const code = +Object.keys(NAMES).find(c => NAMES[c] === name); return setting(code)?.text !== look.settings[code] })
-  toast(wrong.length ? `${look.name} is set, except ${wrong.join(' and ').toLowerCase()}. The camera did not reach it.` : look.name + ' is set', !!wrong.length)
+  try { state = await api('wear', { name: look.name }); toast(look.name + ' is set') } catch (e) { toast(e.message, true) }
+  applying = false; show()
 }
 function showLooks() {
   const key = JSON.stringify(prefs.looks) + state.connected + prefs.looks.map(matches)
@@ -336,10 +317,42 @@ for (const b of all('[data-go]')) b.onclick = () => go(b.dataset.go)
 $('homeGuide').onclick = () => $('showGuide').click()
 
 // ---- home: is everything ready, and what was last
+let light           // how bright the middle of the picture is
+setInterval(() => { if (page === 'home' && !document.hidden) light = picture && $('homeFrame').width > 300 ? brightness($('homeFrame')) : undefined }, 1000)
+const fine = (id, value) => { prefs.fine = { ...prefs.fine, [id]: value }; keep('fine'); show() }
+const FIXES = {
+  light: () => { go('live'); if (selected !== APERTURE) pick(APERTURE) },
+  shutter: () => { go('live'); if (selected !== SHUTTER) pick(SHUTTER) },
+  slow: () => { go('live'); if (selected !== ISO) pick(ISO) },
+  focus: () => go('live'),
+}
+function showChecks(list) {
+  const key = JSON.stringify(list)
+  if ($('homeChecks').dataset.key === key) return
+  $('homeChecks').dataset.key = key; $('homeChecks').hidden = !list.length
+  $('homeChecks').replaceChildren(...list.map(({ id, title, text, go, value, ok }) => {
+    const row = document.createElement('li'), words = document.createElement('span')
+    words.append(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('small'), { textContent: text }))
+    row.append(words)
+    const done = () => { prefs.worked = 'done'; keep('worked'); show() }
+    if (id === 'worked') row.append(Object.assign(document.createElement('a'), { textContent: go, target: '_blank', rel: 'noopener', onclick: () => setTimeout(done),
+      href: issue('worked', 'The change worked: my A6000 starts with the live picture.', facts()) }))
+    else if (go) row.append(Object.assign(document.createElement('button'), { textContent: go, onclick: FIXES[id] }))
+    if (ok) row.append(Object.assign(document.createElement('button'), { textContent: ok, onclick: () => fine(id, value) }))
+    else if (value || id === 'worked') {
+      const hide = Object.assign(document.createElement('button'), { className: 'icon', title: 'Hide', innerHTML: '<svg><use href="#i-close"/></svg>', onclick: () => id === 'worked' ? done() : fine(id, value) })
+      hide.setAttribute('aria-label', 'Hide: ' + title); row.append(hide)
+    }
+    return row
+  }))
+}
 function showHome() {
   const on = !!state.connected, size = mac?.picture?.width ? `${mac.picture.width} × ${mac.picture.height}` + (mac.picture.fps ? ` at ${mac.picture.fps} fps` : '') : ''
+  const list = on && picture ? checks({ battery: state.battery, shutter: setting(SHUTTER)?.text, auto: !setting(SHUTTER)?.enabled, focusMode: setting(0x500a)?.value, light, mains: prefs.mains, worked: prefs.worked }, prefs.fine) : []
+  const due = list.filter(c => c.id !== 'worked').length
+  showChecks(list)
   const [title, text] = state.gone ? ['The camera program stopped', state.message]
-    : on && picture ? ['Your A6000 is ready', [state.mode && `Mode ${state.mode}.`, state.battery >= 0 && `Battery ${state.battery} %.`, size && `The picture comes in at ${size}.`].filter(Boolean).join(' ')]
+    : on && picture ? [!due ? 'Ready for your call' : due === 1 ? 'One thing to check before your call' : `${due} things to check before your call`, [state.mode && `Mode ${state.mode}.`, state.battery >= 0 && `Battery ${state.battery} %.`, size && `The picture comes in at ${size}.`].filter(Boolean).join(' ')]
     : on ? ['The picture is missing', 'The camera is connected by USB. Check the HDMI cable, and that the right capture card is chosen under Settings.']
     : picture ? ['The controls are missing', 'The live picture is there. Connect USB as well to set the camera and take photos from here.']
     : ['Connect your A6000', 'HDMI brings the picture. USB brings the controls and your photos.']

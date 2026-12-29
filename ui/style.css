@@ -61,6 +61,10 @@ body:is([data-view=settings], [data-view=library], [data-view=home]) #top { back
 #home { overflow: auto; padding: 80px 40px 32px; display: grid; align-items: safe center }
 #home > div { width: 100%; max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(260px, 4fr) minmax(0, 7fr); gap: 32px 56px }
 #welcome { align-self: center } #welcome > img { display: block; height: 34px; margin: 0 0 40px -1px } #welcome p { margin-top: 14px; font-size: 15px; line-height: 1.5; max-width: 40ch }
+#homeChecks { list-style: none; margin: 22px 0 0; padding: 0 } #homeChecks[hidden] { display: none }
+#homeChecks li { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line) } #homeChecks li:last-child { border-bottom: 1px solid var(--line) }
+#homeChecks span { flex: 1; min-width: 0 } #homeChecks b { display: block; font-weight: 500; font-size: 14px } #homeChecks small { display: block; margin-top: 3px; line-height: 1.4 }
+#homeChecks :is(button, a) { flex: none } #homeChecks a { border-radius: 10px; background: var(--lift); color: inherit; text-decoration: none; padding: 7px 13px } #homeChecks .icon { background: none; color: var(--soft) }
 #welcome .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px } #home .buttons button { border-radius: 99px; min-height: 40px; padding: 0 20px }
 #homeView { aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border-radius: 22px; background: #000 } #homeView:hover:enabled { background: #000 } #homeView:active:enabled { transform: none }
 #homeView > * { display: block; width: 100%; height: 100%; object-fit: contain }

@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import struct
 import sys
 import tempfile
@@ -229,6 +230,53 @@ def test():
         rejected(s.run, 'set', 0xd218, 1)
         rejected(s.run, 'step', 0x5004, 1)
 
+        # looks: set by name or one after the other, also when the lens rounds differently or ends early
+        place = lambda code, *texts: [None if n is None else round(n) for n in (a.steps(code, t) for t in texts)]
+        assert place(0xd21e, 'Auto', '100', '200', '400 NR') == [0, 1, 4, 7] and place(0x5010, '-3.3', '0', '+0.7') == [-10, 0, 2]
+        assert place(0xd20d, 'Bulb', '-') == [None, None] and place(0x5007, '-') == [None]
+        for code, order in (0xd20d, SPEEDS), (0x5007, STOPS):           # neighbours are one step apart, whatever the rounding
+            texts = [a.STEPS[code][1](v) for v in order]
+            assert all(round(a.steps(code, y) - a.steps(code, x)) == 1 for x, y in zip(texts, texts[1:])), code
+        assert 'No look' in rejected(s.wear)
+        looks = {'Day': {'53773': '1/100', '20487': 'f/5', '53790': 'Auto', '20485': 2}, 'Evening': {'53773': '1/50', '20487': 'f/2', '53790': '800', '20485': 4},
+                 'Lens': {'20487': 'f/1.7'}}
+        s.saved = {'looks': [{'name': n, 'settings': v} for n, v in looks.items()]}
+        shown = lambda: [a.STEPS[c][1](cam.props[c][2]) for c in (0xd20d, 0x5007, 0xd21e)] + [cam.props[0x5005][2]]
+        s.wear('Evening')
+        assert shown() == ['1/50', 'f/2', '800', 4], shown()
+        real, lost = cam.on_control, []
+        def lossy(code, data):                                          # the camera misses a step now and then
+            lost.append(code) if code in a.STEPS and len(lost) < 2 else real(code, data)
+        cam.on_control = lossy
+        s.wear('Day'), s.wear('Evening')
+        assert shown() == ['1/50', 'f/2', '800', 4] and len(lost) == 2, shown()
+        cam.on_control = real
+        kept, s.camera = s.camera, None                                 # the cable comes off halfway
+        for call in (s.current, lambda: s.reach(0xd21e, '800')):
+            try:
+                call()
+                assert False, 'must be rejected'
+            except a.Rejected as e:
+                assert 'No camera' in str(e)
+        s.camera = kept
+        s.wear('Lens')
+        assert shown()[1] in ('f/1.6', 'f/1.8') and s.worn == 'Lens'    # the two it has around f/1.7
+        s.wear()                                                        # after the last one comes the first
+        assert shown() == ['1/100', 'f/5', 'Auto', 2] and s.worn == 'Day'
+        cam.props[0xd20d][1] = 2                                        # mode A: the camera sets the shutter itself
+        s.poll()
+        s.wear()
+        assert shown() == ['1/100', 'f/2', '800', 4] and s.worn == 'Evening'
+        cam.props[0xd20d][1] = 1
+        s.poll()
+        s.saved['looks'].append({'name': 'Wide', 'settings': {'20487': 'f/1.2'}})
+        clock, a.time.monotonic = a.time.monotonic, iter(range(10000)).__next__
+        assert rejected(s.wear, 'Wide') == 'Wide is set, except aperture. The camera did not reach it.' and shown()[1] == 'f/1.6'
+        a.time.monotonic = clock
+        assert 'not there' in rejected(s.wear, 'Gone')
+        with s.wearing:
+            assert 'still' in rejected(s.wear)
+
         # movie
         s.run('movie', True)
         assert s.state()['recording']
@@ -299,6 +347,8 @@ def test():
         for name in ('notes.txt', '.hidden.JPG', 'gone.JPG', '../a.JPG', '..%2Fa.JPG', '%2Fetc%2Fhosts', ''):
             assert http('/media/' + name)[0] == http('/preview/' + name)[0] == 404, name
         assert http('/media/a.JPG', Host='example.com')[0] == http('/media/a.JPG', Sec_Fetch_Site='cross-site')[0] == 403
+        for used in re.findall(r'(?:src|href)="(/ui/[^"]+)"', http('/')[1].decode()):       # everything the page asks for
+            assert http(used)[0] == 200, used
         assert http('/ui/app.js')[0] == 200 and http('/ui/../a6000_remote.py')[0] == http('/ui/')[0] == 404
         # settings, LUTs and edited pictures
         cube, jpeg = b'TITLE "x"\nLUT_3D_SIZE 2\n' + b'0 0 0\n' * 8, b'\xff\xd8\xff rest'

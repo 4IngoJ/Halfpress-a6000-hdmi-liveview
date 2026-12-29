@@ -19,7 +19,7 @@ const ACTIONS = {               // name, original key, what it does, the button 
   mirror: ['Mirror this view', 'X', () => toggle('mirror'), '[data-tool=mirror]'],
   selfView: ['Floating self-view', 'V', () => app && tell('selfView'), '#selfView'],
 }
-const HOTKEYS = { photo: 'Take photo', record: 'Record', script: 'Start or pause the script', selfView: 'Floating self-view' }      // the Mac app keeps these
+const HOTKEYS = { photo: 'Take photo', record: 'Record', script: 'Start or pause the script', selfView: 'Floating self-view', look: 'Next look' }      // the Mac app keeps these
 const keyFor = (id, own = prefs.keys) => own[id] || ACTIONS[id][1]
 const keyOf = e => /^[a-z0-9]$/i.test(e.key) ? e.key.toUpperCase() : e.code.replace(/^(Key|Digit)/, '')
 /** The keys after `id` got `key`. Whatever had it before takes the old one, so no key does two things. */

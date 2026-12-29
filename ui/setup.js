@@ -52,7 +52,10 @@ const RESULTS = {
 
 function step(name) { wizard.step = name; showSetup() }
 function openSetup(goal, name) { Object.assign(wizard, { goal, step: name, ticks: new Set(), open: true }); go('live'); showSetup(); $('setupGo').focus() }
-function finish() { prefs.setup = 'done'; keep('setup'); wizard.open = false; guideAsked = !state.connected; if (state.connected) go('home'); else show() }
+function finish() {
+  if (wizard.goal === 'patch' && wizard.step === 'done') { prefs.worked = 'ask'; keep('worked') }        // Home asks once the live picture is there
+  prefs.setup = 'done'; keep('setup'); wizard.open = false; guideAsked = !state.connected; if (state.connected) go('home'); else show()
+}
 function later() { wizard.open = false; prefs.setup ||= 'later'; keep('setup'); show() }
 async function work(mode) {
   if (state.setup?.busy) return

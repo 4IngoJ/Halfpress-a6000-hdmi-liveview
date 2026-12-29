@@ -4,7 +4,7 @@ import Foundation
 /// Shortcuts that also work while another app is in front, for example during a call. They need no permission.
 /// All with Control and Option held.
 final class Hotkeys {
-    static let original = ["photo": "C", "record": "R", "script": "P", "selfView": "V"]
+    static let original = ["photo": "C", "record": "R", "script": "P", "selfView": "V", "look": "L"]
     private static var actions: [UInt32: () -> Void] = [:]
 
     /// The letter or number for each action
@@ -15,6 +15,10 @@ final class Hotkeys {
     init() {
         let saved = UserDefaults.standard.dictionary(forKey: "hotkeys") as? [String: String] ?? [:]
         keys.merge(saved.filter { Self.original[$0.key] != nil }) { $1 }
+        // An action that is new in this version may find its key taken: then it gets a free one
+        for name in keys.keys where saved[name] == nil && keys.contains(where: { $0.key != name && $0.value == keys[name] }) {
+            keys[name] = "LNKJBMQWXYZ".map(String.init).first { !keys.values.contains($0) }
+        }
     }
 
     func start(_ actions: [String: () -> Void]) {

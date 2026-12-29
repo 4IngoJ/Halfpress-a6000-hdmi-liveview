@@ -47,6 +47,7 @@
       <img src="/ui/logo.svg" alt="Halfpress">
       <h1 id="homeTitle">Looking for the camera</h1>
       <p id="homeText" class="soft"></p>
+      <ul id="homeChecks" hidden></ul>
       <div class="buttons"><button id="homeLive" class="white" data-go="live">Open the live picture</button><button id="homeGuide">Connection guide</button></div>
     </section>
     <button id="homeView" data-go="live" aria-label="Open the live picture"><canvas id="homeFrame" hidden></canvas><img id="homeRig" src="/ui/rig.webp" alt=""></button>
@@ -121,7 +122,7 @@
         <li id="stepHdmi"><i><svg><use href="#i-check"/></svg></i><span><b>HDMI to the capture card</b>Lower port behind the flap on the left side.</span></li>
         <li id="stepUsb"><i><svg><use href="#i-check"/></svg></i><span><b>USB to this Mac</b>Upper port behind the same flap.</span></li>
         <li id="stepMode"><i><svg><use href="#i-check"/></svg></i><span><b>USB Connection: PC Remote</b>On the camera under MENU, Setup. Then plug USB in again.</span></li>
-        <li id="stepMenu"><i><svg><use href="#i-check"/></svg></i><span><b>Close the camera menu</b>Turn the mode dial off Movie if you want to take photos.</span></li>
+        <li id="stepMenu"><i><svg><use href="#i-check"/></svg></i><span><b>Close the camera menu</b>Turn the mode dial off Movie if you want to take photos. If the camera’s symbols are in the picture, set HDMI Info. Display to Off under Setup.</span></li>
       </ol>
       <button id="hideGuide" class="white">Show live picture</button>
       <button id="guideFix" hidden>Starts with an old photo?</button>
@@ -299,7 +300,7 @@
       <div id="updateRow" hidden><dt id="updatesLabel">Look for updates daily</dt><dd><button id="updates" role="switch" aria-labelledby="updatesLabel"><i></i></button></dd></div>
     </dl>
     <h2>In video calls</h2>
-    <p>Pick <b id="cardName">the capture card</b> as the camera in Zoom, Teams or OBS. Exposure and white balance from here show up there at once. Grid, mirror and the other view tools stay in this app.</p>
+    <p>Pick <b id="cardName">the capture card</b> as the camera in Zoom, Teams or OBS. Exposure and white balance from here show up there at once. If the camera’s symbols do too, set HDMI Info. Display to Off in the camera menu under Setup. Grid, mirror and the other view tools stay in this app.</p>
     <h2>Keys</h2>
     <p>Click a key to change it, then press the new one. A key that is already in use swaps places.</p>
     <dl id="keys" class="keys"></dl>
@@ -328,6 +329,7 @@
 <script src="/ui/setup.js"></script>
 <script src="/ui/intro.js"></script>
 <script src="/ui/keys.js"></script>
+<script src="/ui/ready.js"></script>
 <script src="/ui/app.js"></script>
 <script src="/ui/editor.js"></script>
 </body>

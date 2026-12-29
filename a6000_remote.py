@@ -7,6 +7,7 @@ import argparse
 import fcntl
 import http.server
 import json
+import math
 import os
 import re
 import shlex
@@ -23,7 +24,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SONY, PC_REMOTE, STORAGE = 0x054c, 0x094e, 0x07c4   # USB ids: Sony, A6000 in "PC Remote" and in "Mass Storage" mode
 JS = 'text/javascript; charset=utf-8'
 UI = {'index.html': 'text/html; charset=utf-8', 'style.css': 'text/css; charset=utf-8', 'app.js': JS, 'dial.js': JS,
-      'compose.js': JS, 'editor.js': JS, 'setup.js': JS, 'intro.js': JS, 'keys.js': JS, 'Lexend.ttf': 'font/ttf', 'mark.svg': 'image/svg+xml',
+      'compose.js': JS, 'editor.js': JS, 'setup.js': JS, 'intro.js': JS, 'keys.js': JS, 'ready.js': JS, 'Lexend.ttf': 'font/ttf', 'mark.svg': 'image/svg+xml',
       'logo.svg': 'image/svg+xml',
       **{name + '.webp': 'image/webp' for name in ('rig', 'live', 'photos', 'script', 'camera', 'ports', 'mode')}}
 MEDIA = {'.jpg': 'image/jpeg', '.arw': 'image/x-sony-arw', '.mov': 'video/quicktime', '.mp4': 'video/mp4'}
@@ -77,12 +78,31 @@ CHOICES = {
 }
 # This camera generation only takes "one step up/down" for these: code -> (label, value -> text)
 STEP_GAP = 0.3
+FAST_GAP = 0.2                                      # loses a step now and then, for callers that check the result
 STEPS = {
     0xd20d: ('Shutter', fraction),
     0x5007: ('Aperture', lambda v: 'f/%g' % (v / 100) if 0 < v < 0xffff else '-'),
     0xd21e: ('ISO', iso),
     0x5010: ('Exposure comp.', lambda v: '%+.1f' % (v / 1000) if v else '0'),
 }
+
+
+def steps(code, text):
+    """Where a value is on its scale, in the camera's steps of a third of a stop, or None: ISO 'Auto' -> 0, '100' -> 1, '200' -> 4"""
+    text = text.removesuffix(' NR').removeprefix('f/').replace('Auto', '0')
+    try:
+        if code == 0xd20d:                          # '1/200', or '2"' for two seconds
+            return 3 * math.log2(float(text[2:]) if text.startswith('1/') else 1 / float(text.removesuffix('"')))
+        number = float(text)
+        if code == 0x5010:
+            return 3 * number
+        if code == 0xd21e:
+            return 1 + 3 * math.log2(number / 100) if number else 0
+        return 6 * math.log2(number)
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
 MODES = {1: 'M', 2: 'P', 3: 'A', 4: 'S', 0x8000: 'Intelligent Auto', 0x8001: 'Superior Auto', 0x8041: 'Panorama',
          0x8050: 'Movie P', 0x8051: 'Movie A', 0x8052: 'Movie S', 0x8053: 'Movie M', 0x8054: 'Movie'}
 
@@ -312,13 +332,15 @@ class Camera:
         self.ptp.call(SET_PROP, code, data=struct.pack('<' + TYPES[kind], value))
         self.wait(lambda: self.value(code) == value, 3)     # it takes about a second to settle
 
-    def step(self, code, direction):
+    def step(self, code, direction, gap=STEP_GAP, goal=None):
         if code not in STEPS or direction not in (1, -1):
             raise Rejected('This setting is not available.')
         self.ptp.call(CONTROL, code, data=struct.pack('<b', direction))
         # Steps closer together than this get lost in the camera (measured: 1 of 40 at 0.2 s, none at 0.3 s).
         # Held under the session lock, so quick clicks queue up. The next poll shows the new value.
-        time.sleep(STEP_GAP)
+        time.sleep(gap)
+        if goal:                                    # the last of several: give the camera time to get there
+            self.wait(lambda: STEPS[code][1](self.value(code)) == goal, 0.7)
 
     def photo(self):
         """-> (name, data) of the next finished photo, or None"""
@@ -485,6 +507,7 @@ class Session:
         self.setup = Setup(support) if support and sys.platform == 'darwin' else None
         self.unsaved, self.files, self.message = [], [], 'Looking for the camera ...'
         self.left, self.every, self.due = 0, 0, 0       # interval shooting: photos left, seconds between, next one
+        self.wearing, self.worn = threading.Lock(), None    # looks: one at a time, and the name of the last one
 
     def state(self):
         cam = self.camera
@@ -515,6 +538,62 @@ class Session:
                 self.left -= 1
             except Rejected as e:
                 self.left, self.message = 0, 'Interval shooting stopped. %s' % e
+
+    def current(self):
+        """code -> what a look keeps of it, for everything that can be changed now"""
+        cam = self.camera                           # the cable can come off at any time
+        if not cam:
+            raise Rejected('No camera connected.')
+        return {s['code']: s['value'] if 'value' in s else s['text'] for s in cam.settings() if s['enabled']}
+
+    def wear(self, name=None):
+        """Set everything a saved look keeps. Without a name: the look after the one in use."""
+        looks = {look['name']: {int(code): value for code, value in look['settings'].items()} for look in self.saved.get('looks', [])}
+        if not self.camera:
+            raise Rejected('No camera connected.')
+        if not looks:
+            raise Rejected('No look saved yet. Save one under Live, Looks.')
+        if name is None:
+            now, names = self.current(), list(looks)
+            used = [n for n in names if all(now.get(code, value) == value for code, value in looks[n].items())]
+            last = self.worn if self.worn in used else used[0] if used else names[-1]
+            name = names[(names.index(last) + 1) % len(names)]
+        if name not in looks:
+            raise Rejected('This look is not there any more.')
+        if not self.wearing.acquire(blocking=False):
+            raise Rejected('Halfpress is still setting the last look.')
+        try:
+            for code, value in looks[name].items():
+                if code in CHOICES and self.current().get(code, value) != value:
+                    self.run('set', code, value)
+            missed = [STEPS[code][0].lower() for code, text in looks[name].items() if code in STEPS and not self.reach(code, text)]
+            self.worn = name
+        finally:
+            self.wearing.release()
+        if missed:
+            raise Rejected('%s is set, except %s. The camera did not reach it.' % (name, ' and '.join(missed)))
+
+    def reach(self, code, text):
+        """Step until the camera shows this value -> whether it did. All steps go out at once and the result is checked, because
+        waiting for the camera after each one takes several times as long."""
+        goal, last, same = steps(code, text), None, 0
+        for _ in range(8):
+            now = self.current().get(code, text)        # what cannot be changed in this mode counts as reached
+            if now == text or goal is None:
+                return now == text
+            place = steps(code, now)
+            if place is None:
+                return False
+            left = round(goal - place)
+            if not left:                            # lenses round differently: f/1.7 where another says f/1.8
+                return True
+            same = same + 1 if now == last else 0
+            if same == 2:                           # the end of the lens, or the camera does not listen
+                return False
+            last = now
+            for n in range(abs(left), 0, -1):
+                self.run('step', code, 1 if left > 0 else -1, FAST_GAP, text if n == 1 else None)
+        return False
 
     def drop(self, error):
         if self.camera:
@@ -733,7 +812,7 @@ def server(session, port):
     actions = {**{name: lambda q, call=call: session.run(*call(q)) for name, call in camera.items()},
                'interval': lambda q: session.interval(q['count'], q['every']), 'reveal': lambda q: reveal(str(q['name'])),
                'store': lambda q: session.keep(q), 'folder': lambda q: session.move(q['path']), 'droplut': lambda q: drop(str(q['name'])),
-               'setup': lambda q: setup(q['mode'])}
+               'setup': lambda q: setup(q['mode']), 'wear': lambda q: session.wear(q['name'] if 'name' in q else None)}
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def answer(self, status, body, kind='application/json'):

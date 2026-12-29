@@ -29,6 +29,7 @@ final class AppModel {
     @ObservationIgnored let helper: Helper
     @ObservationIgnored let server: FrameServer
     @ObservationIgnored private let hotkeys = Hotkeys()
+    @ObservationIgnored private let battery = BatteryWarning()
     @ObservationIgnored private var awake: (any NSObjectProtocol)?
     @ObservationIgnored private lazy var selfView = PageWindow(name: "Self-view", floating: true) { [unowned self] in
         AnyView(RemoteView(model: self, view: "float"))
@@ -83,6 +84,7 @@ final class AppModel {
             "record": { [unowned self] in record() },
             "script": { [unowned self] in change { $0.toggle() } },
             "selfView": { [unowned self] in selfView.toggle() },
+            "look": { [unowned self] in Task { await self.send("wear") } },
         ])
         Task {
             do {
@@ -111,6 +113,7 @@ final class AppModel {
         microphones = Device.microphones
         recording = recorder.since
         if !recorder.problem.isEmpty { notice = recorder.problem }
+        if let warning = battery.check(camera.battery) { notice = warning }
         if prompter.playing && prompter.now >= 1 { change { $0.settle() } }
         // A sleeping display in the middle of a recording or a talk helps nobody
         let busy = isRecording || isChangingCamera || tablet.on || tablet.window || selfViewOpen

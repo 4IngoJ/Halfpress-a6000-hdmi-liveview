@@ -66,3 +66,17 @@ On our camera, the bootloader parts `boot2` to `boot4` come back empty. The back
 To repeat this, apply `tools/pmca-socket` from the emulator to a separate checkout of Sony-PMCA-RE and start the emulator with `-M usb-socket=127.0.0.1:7643`. Then run the tool with `A6K_PMCA=/path/to/that/checkout`. It will talk to the emulator instead of a USB device.
 
 The emulator cannot show a live picture and did not produce a picture after a quick restart. Both were tested on the real camera.
+
+## What the camera can do over USB
+
+An A6000 with firmware 3.21 in PC Remote mode answered the question for its functions (`0x9202`) on 29 December 2026 like this:
+
+- **Settings:** `5004 5005 5007 500a 500b 500c 500e 5010 5013 d200 d201 d203 d20d d20e d20f d210 d211 d212 d213 d214 d215 d217 d218 d219 d21b d21c d21d d21e d220`
+- **Buttons:** `d2c1` (half press), `d2c2` (full press), `d2c3`, `d2c5`, `d2c7`, `d2c8` (movie)
+
+Two wishes fail because of this list:
+
+- **Focus where you click.** Newer Sony cameras take a focus position (`d2dc`) and a focus area (`d22c`). The [ILCE-6700 does](https://github.com/darkgrade/darkgrade/pull/8). The A6000 lists neither.
+- **Switching the camera on and off.** The list has no power function that we know of, and a camera that is off does not answer over USB.
+
+Setting a look takes time because shutter, aperture, ISO and exposure compensation only move one step at a time. With 0.2 s between steps, a look with 14 steps took 6 s and one with 4 steps took 1.7 s. The camera misses a step now and then at that pace, so Halfpress checks the value and sends the rest again.
