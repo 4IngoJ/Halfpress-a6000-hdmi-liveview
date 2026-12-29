@@ -144,7 +144,9 @@ Recordings go to the Mac with sound from a microphone, or to the memory card. Th
 
 Settings, looks, styles, edits and LUTs are kept in `~/Library/Application Support/Halfpress`. The app starts `a6000_remote.py` itself and stops it when you quit, so do not run the script at the same time.
 
-While no camera is found, the app shows which cable goes into which port and the camera setting to use. To add pictures, put `camera.png`, `ports.png` (the left side with the flap open) and `dial.png` into `guide/`.
+While no camera is found, the app shows which cable goes into which port and the camera setting to use. An introduction explains the setup and the functions on the first start; Settings show it again. **Feedback** in Settings fills in an issue on GitHub for you to check and send. The app sends nothing by itself.
+
+The pictures of the camera in the introduction and the connection guide were made with AI from real photos. The markings on a real camera can look slightly different.
 
 ### Tablet under the teleprompter glass
 

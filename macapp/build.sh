@@ -33,7 +33,6 @@ cp Info.plist "$app/Contents/"
 cp ../a6000_remote.py ../a6000_hdmi.py tablet.html "$res/"
 cp ../docs/before.png ../docs/after.png "$res/docs/"
 cp -R ../ui icons/*Template.svg "$res/"
-if [ -z "${DMG:-}" ] && [ -d ../guide ]; then cp -R ../guide "$res/"; fi     # your own camera pictures, not for sharing
 
 rsync -a --exclude .git --exclude __pycache__ ../vendor/Sony-PMCA-RE "$res/vendor/"
 cp "$home/bin/python3.13" "$res/python/bin/"

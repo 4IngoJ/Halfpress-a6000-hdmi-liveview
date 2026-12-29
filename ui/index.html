@@ -104,10 +104,20 @@
       <button id="guideFix" hidden>HDMI shows old photos?</button>
     </div>
     <figure>
-      <img src="/guide/camera.png" alt="An A6000 from behind, flap open on its left side, USB cable in the upper port" onerror="this.remove()">
-      <img src="/guide/ports.png" alt="The left side of the A6000: micro USB above micro HDMI" onerror="this.remove()">
-      <img src="/guide/dial.png" alt="The mode dial on top of the camera" onerror="this.remove()">
+      <img src="/ui/camera.webp" alt="An A6000 from behind, flap open on its left side, USB cable in the upper port">
+      <img src="/ui/ports.webp" alt="The left side of the A6000: micro USB above micro HDMI">
+      <img src="/ui/mode.webp" alt="The mode dial on top of the camera">
     </figure>
+  </section>
+
+  <section id="intro" aria-labelledby="introTitle" hidden>
+    <img id="introPicture" alt="">
+    <div>
+      <h1 id="introTitle" tabindex="-1"></h1>
+      <p id="introText" class="soft"></p>
+      <dl id="introList"></dl>
+      <div class="buttons"><button id="introNext" class="white"></button><button id="introBack">Back</button><button id="introSkip">Skip</button><span id="introStep" class="soft"></span></div>
+    </div>
   </section>
 
   <section id="setup" aria-labelledby="setupTitle" hidden>
@@ -248,7 +258,7 @@
   <div>
     <h2>Camera</h2>
     <dl>
-      <div><dt>Connection</dt><dd><span id="setCamera"></span><button id="showGuide">Connection guide</button></dd></div>
+      <div><dt>Connection</dt><dd><span id="setCamera"></span><button id="showGuide">Connection guide</button><button id="showIntro">Introduction</button></dd></div>
       <div hidden><dt>HDMI shows old photos</dt><dd><button id="unfixCamera">Bring the original back</button><button id="fixCamera">Fix the camera</button></dd></div>
       <div><dt><label for="card">Capture card</label></dt><dd><small id="cardInfo" class="soft"></small><select id="card"></select></dd></div>
       <div><dt>Lights at home</dt><dd><small class="soft">Marks shutter speeds that do not flicker</small><span class="segment" id="mains"></span></dd></div>
@@ -257,6 +267,15 @@
     </dl>
     <h2>In video calls</h2>
     <p>Pick <b id="cardName">the capture card</b> as the camera in Zoom, Teams or OBS. Exposure and white balance from here show up there at once. Grid, mirror and the other view tools stay in this app.</p>
+    <h2>Feedback</h2>
+    <p id="feedbackHelp">Tell us what is broken or missing. Halfpress opens your text as a new issue on GitHub, where you read it once more and send it. You need a free GitHub account, and everyone can see the issue.</p>
+    <div id="feedback">
+      <span class="segment" id="feedbackKind"></span>
+      <textarea id="feedbackText" rows="5" maxlength="1500" aria-label="Your feedback" aria-describedby="feedbackHelp"></textarea>
+      <label><input type="checkbox" id="feedbackFacts" checked> Add these details</label>
+      <pre id="feedbackDetails"></pre>
+      <p class="links"><a id="feedbackSend" class="white" target="_blank" rel="noopener">Continue on GitHub</a></p>
+    </div>
     <h2>Free to use</h2>
     <p>Halfpress is free and open source. If you want to, you can buy me a coffee.</p>
     <p class="links"><a class="white" href="https://buymeacoffee.com/ingoj" target="_blank" rel="noopener">Buy me a coffee</a><a href="https://github.com/4IngoJ/a6000-hdmi-liveview" target="_blank" rel="noopener">Source code on GitHub</a></p>
@@ -276,6 +295,7 @@
 <script src="/ui/dial.js"></script>
 <script src="/ui/compose.js"></script>
 <script src="/ui/setup.js"></script>
+<script src="/ui/intro.js"></script>
 <script src="/ui/app.js"></script>
 <script src="/ui/editor.js"></script>
 </body>

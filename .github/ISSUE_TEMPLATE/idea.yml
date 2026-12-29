@@ -1,0 +1,18 @@
+name: Idea
+description: Something you would like to do with Halfpress
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "Issues are public. Never attach your `backup` folder: it contains Sony firmware and the serial number of your camera."
+  - type: textarea
+    id: text
+    attributes:
+      label: "What would you like to do?"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The app fills this in. Otherwise, name the version of Halfpress and macOS and your capture card.
