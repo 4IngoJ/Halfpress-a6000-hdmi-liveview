@@ -37,9 +37,9 @@ if [ -z "${DMG:-}" ] && [ -d ../guide ]; then cp -R ../guide "$res/"; fi     # y
 
 rsync -a --exclude .git --exclude __pycache__ ../vendor/Sony-PMCA-RE "$res/vendor/"
 cp "$home/bin/python3.13" "$res/python/bin/"
-# _sysconfigdata holds paths of this Mac, with your user name
 rsync -a --exclude __pycache__ --exclude site-packages --exclude ensurepip --exclude idlelib --exclude tkinter --exclude turtledemo \
-    --exclude pydoc_data --exclude 'config-*' --exclude '_tkinter*' --exclude test --exclude '_sysconfigdata*' "$home/lib/python3.13" "$res/python/lib/"
+    --exclude pydoc_data --exclude 'config-*' --exclude '_tkinter*' --exclude test "$home/lib/python3.13" "$res/python/lib/"
+sed -i '' "s#$home#/python#g" "$res"/python/lib/python3.13/_sysconfigdata*.py     # not the paths of this Mac, with your user name
 uv pip install --quiet --python "$python" --python-platform aarch64-apple-darwin --target "$res/lib" -r ../requirements.txt
 rm -rf "$res/lib/bin" "$res/lib/.lock"
 cp $dylib "$res/lib/libusb-1.0.dylib"
@@ -64,6 +64,10 @@ find "$res" -type f \( -name '*.so' -o -name '*.dylib' \) -print0 | while IFS= r
 sign "$res/python/bin/python3.13"
 sign --entitlements Halfpress.entitlements "$app"
 codesign --verify --deep --strict "$app"
+# Can this Python load everything that patching a camera needs?
+env -i PYTHONPATH="$res/lib:$res/vendor/Sony-PMCA-RE" PYTHONDONTWRITEBYTECODE=1 "$res/python/bin/python3.13" -W ignore -c '
+import sys, usb.backend.libusb1 as libusb, pmca.commands.usb, pmca.platform, pmca.platform.backend.usb, pmca.usb.driver.generic.libusb
+assert libusb.get_backend(find_library=lambda _: sys.argv[1])' "$res/lib/libusb-1.0.dylib"
 echo "Built $(pwd)/$app"
 
 [ -n "${DMG:-}" ] || exit 0
