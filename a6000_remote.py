@@ -23,7 +23,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SONY, PC_REMOTE, STORAGE = 0x054c, 0x094e, 0x07c4   # USB ids: Sony, A6000 in "PC Remote" and in "Mass Storage" mode
 JS = 'text/javascript; charset=utf-8'
 UI = {'index.html': 'text/html; charset=utf-8', 'style.css': 'text/css; charset=utf-8', 'app.js': JS, 'dial.js': JS,
-      'compose.js': JS, 'editor.js': JS, 'setup.js': JS, 'intro.js': JS, 'Lexend.ttf': 'font/ttf', 'mark.svg': 'image/svg+xml',
+      'compose.js': JS, 'editor.js': JS, 'setup.js': JS, 'intro.js': JS, 'keys.js': JS, 'Lexend.ttf': 'font/ttf', 'mark.svg': 'image/svg+xml',
+      'logo.svg': 'image/svg+xml',
       **{name + '.webp': 'image/webp' for name in ('rig', 'live', 'photos', 'script', 'camera', 'ports', 'mode')}}
 MEDIA = {'.jpg': 'image/jpeg', '.arw': 'image/x-sony-arw', '.mov': 'video/quicktime', '.mp4': 'video/mp4'}
 HINT = 'Set MENU > Setup > USB Connection to "PC Remote" and reconnect the USB cable.'
@@ -806,10 +807,10 @@ def server(session, port):
                     self.answer(200, session.library())
                 except OSError as e:                    # for example on a drive that was unplugged
                     self.answer(409, {'error': 'The photo folder cannot be read: %s' % e.strerror})
-            elif self.path in ('/docs/before.png', '/docs/after.png'):
+            elif self.path in ('/docs/before.jpg', '/docs/after.jpg'):
                 try:
                     with open(ROOT + self.path, 'rb') as f:
-                        self.answer(200, f.read(), 'image/png')
+                        self.answer(200, f.read(), 'image/jpeg')
                 except FileNotFoundError:
                     self.answer(404, {'error': 'not found'})
             elif self.path == '/api/state':

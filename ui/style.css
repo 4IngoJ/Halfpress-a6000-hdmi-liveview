@@ -37,10 +37,13 @@ input::placeholder, textarea::placeholder { color: #85858d }
 /* ---- top ---- */
 #top { position: fixed; z-index: 5; inset: 0 0 auto; height: 64px; pointer-events: none }
 #top > * { pointer-events: auto }
+body:is([data-view=settings], [data-view=library], [data-view=home]) #top { background: linear-gradient(#000 60%, #0000) }     /* what scrolls goes under it */
 #nav { position: absolute; left: 50%; top: 14px; translate: -50% 0; display: flex; padding: 3px; border-radius: 99px }
 #nav button { background: none; color: var(--soft); border-radius: 99px; padding: 0 16px; min-height: 30px }
 #nav button:hover { color: #fff }
 #nav [aria-current] { background: #fff; color: #000 } #nav [aria-current]:hover { color: #000 }
+#brand { position: absolute; left: 16px; top: 14px; height: 38px; border-radius: 99px; padding: 0 15px 0 11px } #brand img { display: block; height: 22px }
+.app #brand { left: 84px } :is([data-view=home], [data-view=settings]) #brand { visibility: hidden }        /* the app's window buttons sit left of it, and these two pages have a logo */
 #status { position: absolute; right: 16px; top: 14px; display: flex; align-items: center; gap: 8px; height: 38px; border-radius: 99px; padding: 0 15px }
 #status i { width: 7px; height: 7px; border-radius: 50%; background: var(--warn) }
 #status.on i { background: var(--ok) }
@@ -53,6 +56,20 @@ input::placeholder, textarea::placeholder { color: #85858d }
 #toast.error { border-radius: 16px; color: var(--warn) }
 .dialed #toast { bottom: 236px }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
+
+/* ---- home ---- */
+#home { overflow: auto; padding: 80px 40px 32px; display: grid; align-items: safe center }
+#home > div { width: 100%; max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(260px, 4fr) minmax(0, 7fr); gap: 32px 56px }
+#welcome { align-self: center } #welcome > img { display: block; height: 34px; margin: 0 0 40px -1px } #welcome p { margin-top: 14px; font-size: 15px; line-height: 1.5; max-width: 40ch }
+#welcome .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px } #home .buttons button { border-radius: 99px; min-height: 40px; padding: 0 20px }
+#homeView { aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border-radius: 22px; background: #000 } #homeView:hover:enabled { background: #000 } #homeView:active:enabled { transform: none }
+#homeView > * { display: block; width: 100%; height: 100%; object-fit: contain }
+#home section > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px } #home h2 { margin: 0; font-size: 15px; letter-spacing: 0 }
+#home section > header button { background: none; color: var(--soft); padding: 0 } #home section > header button:hover { color: #fff }
+#homeScript { font-size: 17px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden } #homeTime { display: block; margin-top: 8px }
+#homeShots { grid-template-columns: repeat(4, minmax(0, 1fr)) } #homeShots:empty { display: none }
+.browser #homeLibrary { grid-column: 1 / -1 }
+@media (max-width: 1000px) { #home { padding-inline: 28px } #home > div { gap: 28px 32px } #home h1 { font-size: 32px } }
 
 /* ---- live ---- */
 main { position: absolute; inset: 0 }
@@ -198,7 +215,10 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 dl > div { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid var(--line) } dl > div:last-child { border: 0 }
 dt { flex: none } dd { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; text-align: right; color: var(--soft) } dd :is(button, select, kbd) { color: #fff } dd select { max-width: 240px }
 #settings .links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 12px } .links a { color: #fff } .links .white { color: #000; font-weight: 500; line-height: 36px; text-decoration: none } .links .white:hover { background: #dcdce2 }
-.keys > div { min-height: 42px } .keys dd { gap: 5px }
+#about { display: grid; justify-items: start; gap: 14px; padding: 12px 0 4px } #about > img { height: 34px; margin-left: -1px } #about p { display: flex; align-items: center; gap: 14px } #about button { color: #fff } #about .links { margin: 0 } #settings #about + h2 { margin-top: 36px }
+#settings h3 { font-size: 14px; font-weight: 500; margin: 26px 0 4px }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; margin-top: 10px } .keys > div { min-height: 44px; padding: 5px 0; border-bottom: 1px solid var(--line) !important }
+.keys button { min-width: 44px; font-variant-numeric: tabular-nums } .keys .asking { background: #fff !important; color: #000 !important } #resetKeys { margin-top: 18px }
 
 #feedback { display: grid; justify-items: start; gap: 12px; margin-top: 16px }
 #feedback textarea { width: 100%; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--lift); color: #fff; font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; user-select: text; -webkit-user-select: text }
@@ -240,7 +260,7 @@ dt { flex: none } dd { display: flex; align-items: center; justify-content: flex
 
 /* ---- menu bar popover and floating self-view ---- */
 #quick { display: none }
-.menu :is(#nav, #tools, #histogram, #guide, #setup, #recPill i ~ canvas), .float :is(#top, #dock, #tools, #histogram, #guide, #hint:empty) { display: none !important }
+.menu :is(#brand, #nav, #tools, #histogram, #guide, #setup, #recPill i ~ canvas), .float :is(#top, #dock, #tools, #histogram, #guide, #hint:empty) { display: none !important }
 .menu #live { display: flex; flex-direction: column; padding: 10px; gap: 6px }
 .menu #view { position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: var(--card); flex: none }
 .menu #brackets { bottom: auto; top: 60px } .menu #hint { top: 118px; width: 280px; font-size: 13px } .menu #countdown { top: 60px; bottom: auto; font-size: 100px }

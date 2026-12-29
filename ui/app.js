@@ -1,4 +1,6 @@
 const $ = id => document.getElementById(id)
+/** Only when it changes: a new text under the mouse makes WebKit drop the click */
+const write = (id, text) => { if ($(id).textContent !== String(text)) $(id).textContent = text }
 const all = selector => [...document.querySelectorAll(selector)]
 const app = window.APP          // set by the Mac app; absent in an ordinary browser
 const mode = new URLSearchParams(location.search).get('view') || ''        // '', 'menu' (menu bar) or 'float' (self-view)
@@ -10,7 +12,7 @@ const NAMES = { [SHUTTER]: 'Shutter', [APERTURE]: 'Aperture', [ISO]: 'ISO', [EV]
 let state = {}, mac = null, busy = false
 
 // ---- everything that is set here is kept by the camera program, and every window of the app shows the same
-const prefs = { timer: 0, mains: 50, looks: [], view: {}, count: 30, every: 10, styles: [], frame: false, edits: {}, size: 'social', setup: '', intro: '' }
+const prefs = { timer: 0, mains: 50, looks: [], view: {}, count: 30, every: 10, styles: [], frame: false, edits: {}, size: 'social', setup: '', intro: '', keys: {} }
 const unsaved = new Set()
 let luts = [], known = 0, saving
 function keep(key) {
@@ -28,7 +30,7 @@ async function recall() {
   luts = store.luts; recall.names = names
   if (document.activeElement !== $('count')) $('count').value = prefs.count
   if (document.activeElement !== $('every')) $('every').value = prefs.every
-  showMains(prefs.mains); look()
+  showMains(prefs.mains); look(); showKeys()
   if (changed) tiles()
   if (!mode && !wizard.open && !intro.open) firstStart()
 }
@@ -116,7 +118,8 @@ function showDial() {
   for (const b of $('values').children) {
     const code = +b.dataset.code, s = setting(code), goal = goals.get(code), known = place(code) >= 0
     const text = goal && known ? TABLES[code][goal.index] : s?.text
-    b.textContent = !text || text === '-' ? '–' : code === ISO ? 'ISO ' + text : code === EV ? (text === '0' ? '±0' : text) + ' EV' : text
+    const words = !text || text === '-' ? '–' : code === ISO ? 'ISO ' + text : code === EV ? (text === '0' ? '±0' : text) + ' EV' : text
+    if (b.textContent !== words) b.textContent = words       // see write()
     b.disabled = !s
     b.classList.toggle('behind', !!pending.get(code))
     b.setAttribute('aria-expanded', selected === code)
@@ -265,13 +268,14 @@ let recordingSince = 0, lastFile, lastMessage = '', dismissed = false, picture =
 function show() {
   const on = !!state.connected, message = state.message || ''
   $('status').className = 'glass' + (on ? ' on' : '')
-  $('statusText').textContent = on ? (state.mode ? 'A6000, mode ' + state.mode : 'A6000') : state.gone ? 'Program stopped' : 'Camera not connected'
-  $('battery').hidden = !on || !(state.battery >= 0); $('battery').textContent = state.battery + ' %'
+  write('statusText', on ? (state.mode ? 'A6000, mode ' + state.mode : 'A6000') : state.gone ? 'Program stopped' : 'Camera not connected')
+  $('battery').hidden = !on || !(state.battery >= 0); write('battery', state.battery + ' %')
   $('battery').className = state.battery <= 15 ? 'low' : ''
   document.body.classList.toggle('offline', !on)
   if (message !== lastMessage && message && !/^(Looking for|No camera found|Connection lost|The camera is in the wrong)/.test(message)) toast(message, true)
   lastMessage = message
   showDial(); showSettings(); showLooks(); showGuide(message); showSetup(); showFeedback()
+  if (page === 'home') showHome()
 
   $('brackets').className = [2, 6].includes(state.focus) ? 'locked' : [3, 7].includes(state.focus) ? 'failed' : ''
   $('focus').className = $('brackets').className; $('focus').disabled = !on
@@ -283,19 +287,19 @@ function show() {
   const left = state.interval?.left
   $('recPill').hidden = !recording() && !left
   $('recPill').firstElementChild.hidden = !recording()
-  $('recTime').textContent = recording() ? clock((Date.now() - recordingSince) / 1000) : left ? `${left} photos left, next in ${state.interval.next} s` : ''
+  write('recTime', recording() ? clock((Date.now() - recordingSince) / 1000) : left ? `${left} photos left, next in ${state.interval.next} s` : '')
   $('level').hidden = !mac?.recording || !mac?.microphone
-  $('intervalStart').textContent = left ? 'Stop' : 'Start'; $('intervalStart').disabled = !on
+  write('intervalStart', left ? 'Stop' : 'Start'); $('intervalStart').disabled = !on
   const photos = $('count').value * 1, length = (photos - 1) * $('every').value
-  $('intervalText').textContent = left ? left + ' photos left' : photos > 0 ? 'Takes ' + (length < 60 ? length + ' s' : Math.round(length / 60) + ' min') : ''
+  write('intervalText', left ? left + ' photos left' : photos > 0 ? 'Takes ' + (length < 60 ? length + ' s' : Math.round(length / 60) + ' min') : '')
   showTimer(prefs.timer)
   all('[popovertarget=capture]')[0].classList.toggle('set', prefs.timer > 0 || !!left)
 
   const file = state.files?.[0]
-  if (lastFile !== undefined && file && file !== lastFile) { toast('Saved ' + file); if (page === 'library') library() }
+  if (lastFile !== undefined && file && file !== lastFile) { toast('Saved ' + file); if (page === 'library' || page === 'home') library() }
   if (on || file) lastFile = file || null
-  $('setCamera').textContent = on ? 'Connected by USB' : 'Not connected'
-  $('folder').textContent = state.folder || ''; $('folder').title = state.folder || ''
+  write('setCamera', on ? 'Connected by USB' : 'Not connected')
+  write('folder', state.folder || ''); $('folder').title = state.folder || ''
 }
 
 // ---- the guide, shown while no camera is found
@@ -317,18 +321,35 @@ $('showGuide').onclick = () => { guideAsked = true; go('live'); show() }
 $('status').onclick = () => { if (state.connected) go('settings'); else { dismissed = guideAsked = false; go('live'); show() } }
 
 // ---- sections
-let page = 'live'
+let page = 'home'
 function go(to) {
   page = to; document.body.dataset.view = to
   for (const m of all('[data-page]')) m.hidden = m.dataset.page !== to
   for (const b of all('#nav button')) b.dataset.go === (to === 'editor' ? 'library' : to) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')
   document.body.classList.remove('clean')
-  if (to === 'library') library()
+  if (to === 'library' || to === 'home') library()
   if (to === 'prompter') drawProgress()
   if (to === 'editor') draw()
   show()
 }
 for (const b of all('[data-go]')) b.onclick = () => go(b.dataset.go)
+$('homeGuide').onclick = () => $('showGuide').click()
+
+// ---- home: is everything ready, and what was last
+function showHome() {
+  const on = !!state.connected, size = mac?.picture?.width ? `${mac.picture.width} × ${mac.picture.height}` + (mac.picture.fps ? ` at ${mac.picture.fps} fps` : '') : ''
+  const [title, text] = state.gone ? ['The camera program stopped', state.message]
+    : on && picture ? ['Your A6000 is ready', [state.mode && `Mode ${state.mode}.`, state.battery >= 0 && `Battery ${state.battery} %.`, size && `The picture comes in at ${size}.`].filter(Boolean).join(' ')]
+    : on ? ['The picture is missing', 'The camera is connected by USB. Check the HDMI cable, and that the right capture card is chosen under Settings.']
+    : picture ? ['The controls are missing', 'The live picture is there. Connect USB as well to set the camera and take photos from here.']
+    : ['Connect your A6000', 'HDMI brings the picture. USB brings the controls and your photos.']
+  write('homeTitle', title); write('homeText', text || '')
+  $('homeLive').hidden = !picture; $('homeGuide').hidden = (on && picture) || !!state.gone; $('homeGuide').classList.toggle('white', !picture)
+  $('homeFrame').hidden = !picture; $('homeRig').hidden = picture
+  const script = $('script').value.trim(), minutes = script.split(/\s+/).length / (mac?.script.speed || 140)
+  write('homeScript', script.replace(/\s+/g, ' ') || 'Write what you want to say and read it while you look into the lens.')
+  write('homeTime', !script ? '' : minutes < 1 ? 'Less than a minute' : `About ${Math.round(minutes)} min at your speed`)
+}
 // Panels sit above the button that opens them
 for (const panel of all('.panel')) panel.addEventListener('toggle', e => {
   if (e.newState !== 'open') return
@@ -349,6 +370,7 @@ async function library() {
     if (g && !isMovie(f.name)) { g.names.push(f.name); g.size += f.size; if (/\.jpg$/i.test(f.name)) g.name = f.name } else groups.set(isMovie(f.name) ? f.name : stem, { ...f, names: [f.name] })
   }
   files = [...groups.values()]
+  $('homeShots').replaceChildren(...files.slice(0, 4).map(fileTile)); $('homeEmpty').hidden = files.length > 0
   $('noFiles').hidden = files.length > 0
   const key = JSON.stringify(files)
   if ($('shelf').dataset.key === key) return
@@ -357,14 +379,17 @@ async function library() {
   files.forEach((f, i) => {
     const date = new Date(f.time * 1000), name = date.toDateString() === new Date().toDateString() ? 'Today' : date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
     if (name !== day) { day = name; grid = Object.assign(document.createElement('div'), { className: 'day' }); $('shelf').append(Object.assign(document.createElement('h2'), { textContent: name }), grid) }
-    const tile = Object.assign(document.createElement('button'), { onclick: () => view(i) }), url = encodeURIComponent(f.name)
-    tile.setAttribute('aria-label', (isMovie(f.name) ? 'Movie ' : 'Photo ') + f.name)
-    tile.append(isMovie(f.name) ? Object.assign(document.createElement('video'), { src: `/media/${url}#t=0.1`, preload: 'metadata', muted: true })
-      : Object.assign(document.createElement('img'), { src: '/preview/' + url, loading: 'lazy', alt: '' }))
-    const kind = isMovie(f.name) ? 'Movie' : f.names.length > 1 ? 'RAW + JPEG' : /\.arw$/i.test(f.name) ? 'RAW' : ''
-    if (kind) tile.append(Object.assign(document.createElement('span'), { textContent: kind }))
-    grid.append(tile)
+    grid.append(fileTile(f, i))
   })
+}
+function fileTile(f, i) {
+  const tile = Object.assign(document.createElement('button'), { onclick: () => view(i) }), url = encodeURIComponent(f.name)
+  tile.setAttribute('aria-label', (isMovie(f.name) ? 'Movie ' : 'Photo ') + f.name)
+  tile.append(isMovie(f.name) ? Object.assign(document.createElement('video'), { src: `/media/${url}#t=0.1`, preload: 'metadata', muted: true })
+    : Object.assign(document.createElement('img'), { src: '/preview/' + url, loading: 'lazy', alt: '' }))
+  const kind = isMovie(f.name) ? 'Movie' : f.names.length > 1 ? 'RAW + JPEG' : /\.arw$/i.test(f.name) ? 'RAW' : ''
+  if (kind) tile.append(Object.assign(document.createElement('span'), { textContent: kind }))
+  return tile
 }
 function view(i) {
   open = Math.max(0, Math.min(files.length - 1, i))
@@ -412,7 +437,7 @@ function look() {
 const toggle = name => { prefs.view[name] = !prefs.view[name]; keep('view'); look() }
 const magnify = step => { zoom = [1, 2, 4][([1, 2, 4].indexOf(zoom) + step + 3) % 3]; if (zoom === 1) pan = [50, 50]; look() }
 const crop = () => { prefs.view.crop = ((prefs.view.crop || 0) + 1) % CROPS.length; keep('view'); look() }
-const clean = () => { document.body.classList.toggle('clean'); if (document.body.classList.contains('clean')) toast('Press D or click to bring the controls back') }
+const clean = () => { document.body.classList.toggle('clean'); if (document.body.classList.contains('clean')) toast('Press ' + keyFor('clean') + ' or click to bring the controls back') }
 for (const b of all('[data-tool]')) b.onclick = () => toggle(b.dataset.tool)
 $('zoom').onclick = () => magnify(1)
 $('crop').onclick = crop
@@ -535,44 +560,42 @@ window.appState = s => {
   const { tablet, script } = s
   for (const id of ['tablet', 'quickTablet']) $(id).setAttribute('aria-checked', tablet.on)
   $('displayWindow').setAttribute('aria-checked', tablet.window)
-  $('tabletStatus').textContent = tablet.status + (tablet.lag ? `, ${tablet.lag} ms delay` : '')
+  write('tabletStatus', tablet.status + (tablet.lag ? `, ${tablet.lag} ms delay` : ''))
   $('mirrorH').setAttribute('aria-pressed', tablet.mirrorH); $('mirrorV').setAttribute('aria-pressed', tablet.mirrorV)
-  $('rotate').textContent = `Turn ${tablet.turns * 90}°`
+  write('rotate', `Turn ${tablet.turns * 90}°`)
   showShow(script.show); showRecordTo(s.recordTo)
   if (document.activeElement !== $('speed')) $('speed').value = script.speed
   if (document.activeElement !== $('size')) $('size').value = script.size
-  $('speedText').textContent = Math.round(script.speed) + ' words a minute'; $('sizeText').textContent = script.size + ' %'
+  write('speedText', Math.round(script.speed) + ' words a minute'); write('sizeText', script.size + ' %')
   $('playIcon').setAttribute('href', script.playing ? '#i-pause' : '#i-play'); $('play').setAttribute('aria-label', script.playing ? 'Pause the script' : 'Start the script')
-  $('quickPlayText').textContent = script.playing ? 'Pause the script' : 'Start the script'
+  write('quickPlayText', script.playing ? 'Pause the script' : 'Start the script')
   for (const id of ['selfView', 'quickSelf']) $(id).setAttribute(id === 'selfView' ? 'aria-pressed' : 'aria-checked', s.selfView)
   $('login').setAttribute('aria-checked', s.login)
-  $('updateRow').hidden = s.updates == null; $('updates').setAttribute('aria-checked', !!s.updates)
+  $('updateRow').hidden = $('checkUpdates').hidden = s.updates == null; $('updates').setAttribute('aria-checked', !!s.updates)
   options($('card'), s.cards, s.picture.id, s.picture.id ? [] : [['', s.cards.length ? 'Choose' : 'None found']])
   options($('microphone'), s.microphones, s.microphone, [['', 'No sound']])
-  $('cardInfo').textContent = s.picture.width ? `${s.picture.width} × ${s.picture.height}, ${s.picture.fps} fps` : ''
-  $('cardName').textContent = s.picture.name ? '“' + s.picture.name + '”' : 'the capture card'
+  write('cardInfo', s.picture.width ? `${s.picture.width} × ${s.picture.height}, ${s.picture.fps} fps` : '')
+  write('cardName', s.picture.name ? '“' + s.picture.name + '”' : 'the capture card')
   if (s.problem && s.problem !== problem) toast(s.problem, true)
-  problem = s.problem
+  problem = s.problem; showKeys()
   if (first) fetch(`http://127.0.0.1:${app.frames}/prompter?after=0`).then(r => r.json()).then(p => { $('script').value = p.text }).catch(() => {})
   drawProgress(); show()
 }
 
 // ---- keyboard
-const press = id => () => $(id).click()
-const KEYS = { KeyR: press('record'), KeyD: clean, KeyG: () => toggle('grid'), KeyC: crop, KeyH: () => toggle('histogram'), KeyP: () => toggle('peaking'),
-  KeyZ: () => toggle('zebra'), KeyX: () => toggle('mirror'), KeyT: () => $('capture').togglePopover(), KeyL: () => $('looks').togglePopover(), KeyF: () => $('camera').togglePopover(),
-  KeyV: () => app && tell('selfView'),
-  Digit1: () => pick(SHUTTER), Digit2: () => pick(APERTURE), Digit3: () => pick(ISO), Digit4: () => pick(EV),
-  ArrowUp: () => selected && turn(selected, 1), ArrowRight: () => selected && turn(selected, 1), ArrowDown: () => selected && turn(selected, -1), ArrowLeft: () => selected && turn(selected, -1),
-  Escape: () => { if (selected) pick(selected); document.body.classList.remove('clean'); zoom = 1; pan = [50, 50]; look() } }
+const ARROWS = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }
 document.onkeydown = e => {
   if (e.metaKey || e.ctrlKey || e.altKey || page !== 'live' || wizard.open || intro.open || /^(SELECT|TEXTAREA|INPUT)$/.test(e.target.tagName) || $('viewer').open) return
   if (e.key === '+' || e.key === '-') return magnify(e.key === '+' ? 1 : -1)
-  if (e.code === 'KeyA') { e.preventDefault(); return e.repeat || focus(true) }
-  if (e.code === 'Space') { if (e.repeat || e.target.tagName === 'BUTTON') return; e.preventDefault(); return $('shutter').click() }
-  if (KEYS[e.code]) { e.preventDefault(); KEYS[e.code]() }
+  if (e.key === 'Escape') { e.preventDefault(); if (selected) pick(selected); document.body.classList.remove('clean'); zoom = 1; pan = [50, 50]; return look() }
+  if (ARROWS[e.key]) { e.preventDefault(); return selected && turn(selected, ARROWS[e.key]) }
+  const key = keyOf(e), id = Object.keys(ACTIONS).find(id => keyFor(id) === key)
+  if (!id || (key === 'Space' && e.target.tagName === 'BUTTON')) return         // the space bar presses the button that has the focus
+  e.preventDefault()
+  if (id === 'focus') return e.repeat || focus(true)
+  if (id !== 'photo' || !e.repeat) ACTIONS[id][2]()
 }
-document.onkeyup = e => { if (e.code === 'KeyA') focus(false) }
+document.onkeyup = e => { if (keyOf(e) === keyFor('focus')) focus(false) }
 window.onblur = () => focus(false)      // the key may be let go in another window
 
 // ---- the picture
@@ -587,9 +610,9 @@ async function paint(canvas, blob) {
 }
 async function frames() {
   $('video').hidden = true
-  const frame = $('frame')
   for (let after = 0; ;) {
-    if (document.hidden || page !== 'live') { await sleep(200); continue }
+    const frame = $(page === 'home' ? 'homeFrame' : 'frame')
+    if (document.hidden || !['live', 'home'].includes(page)) { await sleep(200); continue }
     try {
       const r = await fetch(`http://127.0.0.1:${app.frames}/frame/mac?after=${after}`)
       if (r.status === 200) {
@@ -630,7 +653,9 @@ document.body.classList.add(app ? 'app' : 'browser')
 if (mode) document.body.classList.add(mode)
 $('fixCamera').onclick = $('guideFix').onclick = () => openSetup('patch', 'prepare')
 $('unfixCamera').onclick = () => openSetup('restore', 'prepare')
-startIntro(); go('live'); look(); level(0)
+$('resetKeys').onclick = () => { prefs.keys = {}; keep('keys'); showKeys() }
+$('version').textContent = app?.version ? 'Version ' + app.version : 'In the browser'
+startIntro(); go(mode ? 'live' : 'home'); look(); level(0); showKeys()
 if (app) {
   for (const id of ['mirrorH', 'mirrorV', 'rotate', 'open', 'quit', 'selfView', 'login', 'tablet', 'chooseFolder', 'updates', 'checkUpdates']) $(id).onclick = () => tell(id)
   $('quickTablet').onclick = () => tell('tablet'); $('quickSelf').onclick = () => tell('selfView')
@@ -645,6 +670,7 @@ if (app) {
   document.addEventListener('dblclick', e => { if (edge(e)) tell('zoom') })
   tell('hello'); animate(); frames()
 } else {
+  setInterval(() => { const v = $('video'), c = $('homeFrame'); if (page === 'home' && !document.hidden && v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0) } }, 40)
   $('card').onchange = () => { if ($('card').value) { localStorage.source = $('card').value; start($('card').value).catch(e => hint('No picture: ' + e.message)) } }
   if (navigator.mediaDevices) { navigator.mediaDevices.ondevicechange = () => { if (!stream?.active) preview() }; preview() }
 }

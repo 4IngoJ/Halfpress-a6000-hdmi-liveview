@@ -14,7 +14,7 @@ With original firmware, the A6000 opens **playback** when it detects an HDMI dev
 
 | Original | Patched |
 | --- | --- |
-| ![Playback on the HDMI output: an old photo of a mountain lake](docs/readme-before.jpg) | ![Live view on the HDMI output: a man in front of the camera, with the exposure settings around the edge](docs/readme-after.jpg) |
+| ![Playback on the HDMI output: an old photo of a mountain lake](docs/before.jpg) | ![Live view on the HDMI output: a man in front of the camera, with the exposure settings around the edge](docs/after.jpg) |
 
 This is an illustration: the symbols on the right come from an emulator of the camera software, the photos were added.
 
@@ -135,10 +135,11 @@ The menu bar icon is an outline without a camera, filled with one, and has a dot
 
 Allow camera access when macOS asks; that is the capture card.
 
+- **Home** opens first. It says whether the camera is ready and shows the live picture, your script and your latest photos.
 - **Live** fills the window with the picture. Click shutter, aperture, ISO or exposure compensation and turn the dial by dragging, scrolling or with the arrow keys. Looks save all camera settings under a name. The icons on the right add a grid, crop guides, a histogram, focus peaking, zebra stripes, a mirrored view, a magnifier and a floating self-view.
 - **Library** shows photos and recordings. Open a photo and click **Edit** to add a LUT (built in or your own `.cube` files), a frame, a social media format and text. Save all of it as a style and use it on the next photo with one click. Under Frame, **Standard frame** makes the current type, width and colour the start of every new edit. **Save picture** writes a new JPEG and leaves the original alone.
 - **Prompter** scrolls your script on a tablet or a second screen, alone or over the camera picture.
-- **Settings** has the capture card, the folder for photos and all keyboard shortcuts.
+- **Settings** has the capture card, the folder for photos and the version. Click a keyboard shortcut there to change it.
 
 Recordings go to the Mac with sound from a microphone, or to the memory card. The view tools show in the app only: a video call reads the capture card directly and gets the clean picture.
 
@@ -148,7 +149,7 @@ While no camera is found, the app shows which cable goes into which port and the
 
 The app looks for a new version once a day and installs it when you say so. For that it reads [appcast.xml](appcast.xml) from GitHub and sends nothing about you or your camera. Settings can turn this off. It only accepts updates signed with the same Apple certificate. An app you build yourself does not look for updates.
 
-The man and the lake in the pictures above were made with AI. The pictures of the camera in the introduction and the connection guide were made with AI from real photos. The markings on a real camera can look slightly different.
+The man and the lake, here and in the app, were made with AI. The pictures of the camera in the introduction and the connection guide were made with AI from real photos. The markings on a real camera can look slightly different.
 
 ### Tablet under the teleprompter glass
 

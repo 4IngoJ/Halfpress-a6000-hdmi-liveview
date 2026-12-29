@@ -49,7 +49,7 @@ const RESULTS = {
 
 function step(name) { wizard.step = name; showSetup() }
 function openSetup(goal, name) { Object.assign(wizard, { goal, step: name, ticks: new Set(), open: true }); go('live'); showSetup(); $('setupGo').focus() }
-function finish() { prefs.setup = 'done'; keep('setup'); wizard.open = false; guideAsked = !state.connected; show() }
+function finish() { prefs.setup = 'done'; keep('setup'); wizard.open = false; guideAsked = !state.connected; if (state.connected) go('home'); else show() }
 function later() { wizard.open = false; prefs.setup ||= 'later'; keep('setup'); show() }
 async function work(mode) {
   if (state.setup?.busy) return
@@ -96,10 +96,10 @@ function showSetup() {
   }
   const [title, hint] = state.gone ? ['Leave the camera on and USB connected', 'The camera program stopped, but the work on the camera goes on. Quit Halfpress and open it again to see how it ends.']
     : working ? WORK[wizard.started ? undefined : run.step ?? undefined] || [now.title] : [now.title]
-  $('setupTitle').textContent = title
-  $('setupText').textContent = hint || now.text || ''
-  $('setupNote').textContent = working ? '' : now.note || ''; $('setupNote').hidden = working || !now.note
-  $('setupLog').textContent = now.log || ''; $('setupLog').hidden = !now.log
+  write('setupTitle', title)
+  write('setupText', hint || now.text || '')
+  write('setupNote', working ? '' : now.note || ''); $('setupNote').hidden = working || !now.note
+  write('setupLog', now.log || ''); $('setupLog').hidden = !now.log
   $('setupBar').hidden = !working
   if (run.total && working) { $('setupBar').max = run.total; $('setupBar').value = Math.min(run.done, run.total * 0.99) } else $('setupBar').removeAttribute('value')
   $('setupPictures').hidden = wizard.step !== 'ask'
@@ -119,7 +119,7 @@ function showSetup() {
   }
   for (const box of $('setupList').querySelectorAll('[data-id=storage]')) box.checked = run.storage
   const ready = wizard.step === 'done' || list.every(([id]) => id === 'storage' ? run.storage : wizard.ticks.has(id))
-  $('setupGo').hidden = working || !now.go; $('setupGo').textContent = now.go || ''; $('setupGo').disabled = !ready; $('setupGo').onclick = now.then || null
-  $('setupOther').hidden = working || !now.other; $('setupOther').textContent = now.other || ''; $('setupOther').onclick = now.leave || null
+  $('setupGo').hidden = working || !now.go; write('setupGo', now.go || ''); $('setupGo').disabled = !ready; $('setupGo').onclick = now.then || null
+  $('setupOther').hidden = working || !now.other; write('setupOther', now.other || ''); $('setupOther').onclick = now.leave || null
   $('setupLater').hidden = working || !(['prepare', 'write'].includes(wizard.step) || now.go === again); $('setupLater').onclick = later
 }

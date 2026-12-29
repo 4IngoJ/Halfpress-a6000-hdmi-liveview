@@ -6,7 +6,7 @@
 <title>Halfpress</title>
 <link rel="icon" href="/ui/mark.svg">
 <link rel="stylesheet" href="/ui/style.css">
-<body data-view="live">
+<body data-view="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 5.5h16v13H4zM9.3 5.5v13M14.7 5.5v13M4 9.8h16M4 14.2h16"/></symbol>
   <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 3v14h14M3 7h14v14"/></symbol>
@@ -30,7 +30,9 @@
 </svg>
 
 <header id="top">
+  <button id="brand" class="glass" data-go="home" aria-label="Halfpress, home"><img src="/ui/logo.svg" alt=""></button>
   <nav id="nav" class="glass" aria-label="Sections">
+    <button data-go="home">Home</button>
     <button data-go="live">Live</button>
     <button data-go="library">Library</button>
     <button data-go="prompter" class="appOnly">Prompter</button>
@@ -39,7 +41,28 @@
   <button id="status" class="glass"><i></i><span id="statusText">Looking for the camera</span><span id="battery" hidden></span></button>
 </header>
 
-<main id="live" data-page="live" aria-label="Live picture">
+<main id="home" data-page="home" aria-label="Home" hidden>
+  <div>
+    <section id="welcome">
+      <img src="/ui/logo.svg" alt="Halfpress">
+      <h1 id="homeTitle">Looking for the camera</h1>
+      <p id="homeText" class="soft"></p>
+      <div class="buttons"><button id="homeLive" class="white" data-go="live">Open the live picture</button><button id="homeGuide">Connection guide</button></div>
+    </section>
+    <button id="homeView" data-go="live" aria-label="Open the live picture"><canvas id="homeFrame" hidden></canvas><img id="homeRig" src="/ui/rig.webp" alt=""></button>
+    <section class="appOnly">
+      <header><h2>Script</h2><button data-go="prompter">Open the prompter</button></header>
+      <p id="homeScript"></p><small id="homeTime"></small>
+    </section>
+    <section id="homeLibrary">
+      <header><h2>Latest photos</h2><button data-go="library">Open the library</button></header>
+      <div id="homeShots" class="day"></div>
+      <p id="homeEmpty" class="soft">Photos and recordings land here as soon as they are saved.</p>
+    </section>
+  </div>
+</main>
+
+<main id="live" data-page="live" aria-label="Live picture" hidden>
   <div id="view">
     <video id="video" autoplay muted playsinline></video>
     <canvas id="frame" role="img" aria-label="Live picture from the camera" hidden></canvas>
@@ -51,16 +74,16 @@
   <canvas id="histogram" class="glass" width="192" height="72" role="img" aria-label="Brightness histogram" hidden></canvas>
 
   <div id="tools" class="glass" role="toolbar" aria-label="View tools" aria-orientation="vertical">
-    <button data-tool="grid" title="Grid (G)" aria-label="Grid"><svg><use href="#i-grid"/></svg></button>
-    <button id="crop" title="Crop guide (C)" aria-label="Crop guide"><svg><use href="#i-crop"/></svg><span id="cropText"></span></button>
-    <button data-tool="histogram" title="Histogram (H)" aria-label="Histogram"><svg><use href="#i-histogram"/></svg></button>
-    <button data-tool="peaking" title="Focus peaking, marks what is sharp (P)" aria-label="Focus peaking"><svg><use href="#i-peaking"/></svg></button>
-    <button data-tool="zebra" title="Zebra, stripes on what is too bright (Z)" aria-label="Zebra"><svg><use href="#i-zebra"/></svg></button>
-    <button data-tool="mirror" title="Mirror this view (X)" aria-label="Mirror this view"><svg><use href="#i-mirror"/></svg></button>
+    <button data-tool="grid" title="Grid" aria-label="Grid"><svg><use href="#i-grid"/></svg></button>
+    <button id="crop" title="Crop guide" aria-label="Crop guide"><svg><use href="#i-crop"/></svg><span id="cropText"></span></button>
+    <button data-tool="histogram" title="Histogram" aria-label="Histogram"><svg><use href="#i-histogram"/></svg></button>
+    <button data-tool="peaking" title="Focus peaking, marks what is sharp" aria-label="Focus peaking"><svg><use href="#i-peaking"/></svg></button>
+    <button data-tool="zebra" title="Zebra, stripes on what is too bright" aria-label="Zebra"><svg><use href="#i-zebra"/></svg></button>
+    <button data-tool="mirror" title="Mirror this view" aria-label="Mirror this view"><svg><use href="#i-mirror"/></svg></button>
     <button id="zoom" title="Magnify, then drag to move (+ and -)" aria-label="Magnify"><svg><use href="#i-zoom"/></svg><span id="zoomText"></span></button>
     <hr>
-    <button id="selfView" class="appOnly" title="Floating self-view, stays above other apps (V)" aria-label="Floating self-view"><svg><use href="#i-float"/></svg></button>
-    <button id="clean" title="Picture only (D)" aria-label="Picture only"><svg><use href="#i-clean"/></svg></button>
+    <button id="selfView" class="appOnly" title="Floating self-view, stays above other apps" aria-label="Floating self-view"><svg><use href="#i-float"/></svg></button>
+    <button id="clean" title="Picture only" aria-label="Picture only"><svg><use href="#i-clean"/></svg></button>
   </div>
 
   <footer id="dock" class="glass" aria-label="Camera controls">
@@ -70,22 +93,22 @@
     </div>
     <div id="row">
       <div id="values" role="group" aria-label="Exposure">
-        <button data-code="53773" title="Shutter (1)" aria-expanded="false">–</button>
-        <button data-code="20487" title="Aperture (2)" aria-expanded="false">–</button>
-        <button data-code="53790" title="ISO (3)" aria-expanded="false">–</button>
-        <button data-code="20496" title="Exposure compensation (4)" aria-expanded="false">–</button>
+        <button data-code="53773" title="Shutter" aria-expanded="false">–</button>
+        <button data-code="20487" title="Aperture" aria-expanded="false">–</button>
+        <button data-code="53790" title="ISO" aria-expanded="false">–</button>
+        <button data-code="20496" title="Exposure compensation" aria-expanded="false">–</button>
       </div>
       <div id="release">
-        <button id="focus" title="Hold to focus (A)" aria-label="Autofocus, hold">AF</button>
-        <button id="shutter" title="Take photo (Space)" aria-label="Take photo"><i></i></button>
-        <button id="record" title="Record (R)" aria-label="Record"><i></i></button>
+        <button id="focus" title="Hold to focus" aria-label="Autofocus, hold">AF</button>
+        <button id="shutter" title="Take photo" aria-label="Take photo"><i></i></button>
+        <button id="record" title="Record" aria-label="Record"><i></i></button>
       </div>
       <div id="more">
         <select data-setting="20485" aria-label="White balance" title="White balance"></select>
         <select data-setting="20490" aria-label="Focus mode" title="Focus mode"></select>
-        <button class="icon" popovertarget="capture" title="Timer, interval, recording (T)" aria-label="Timer, interval and recording"><svg><use href="#i-timer"/></svg></button>
-        <button class="icon" popovertarget="looks" title="Looks (L)" aria-label="Looks"><svg><use href="#i-looks"/></svg></button>
-        <button class="icon" popovertarget="camera" title="All camera settings (F)" aria-label="All camera settings"><svg><use href="#i-sliders"/></svg></button>
+        <button class="icon" popovertarget="capture" title="Timer, interval, recording" aria-label="Timer, interval and recording"><svg><use href="#i-timer"/></svg></button>
+        <button class="icon" popovertarget="looks" title="Looks" aria-label="Looks"><svg><use href="#i-looks"/></svg></button>
+        <button class="icon" popovertarget="camera" title="All camera settings" aria-label="All camera settings"><svg><use href="#i-sliders"/></svg></button>
       </div>
     </div>
   </footer>
@@ -131,15 +154,15 @@
       <div class="buttons"><button id="setupGo" class="white"></button><button id="setupOther"></button><button id="setupLater">Not now</button></div>
     </div>
     <div id="setupPictures" hidden>
-      <figure><img src="/docs/before.png" alt="HDMI picture with the message that there is no memory card to play"><figcaption>Before</figcaption></figure>
-      <figure><img src="/docs/after.png" alt="HDMI picture in shooting mode"><figcaption>After. The black area is the live picture.</figcaption></figure>
+      <figure><img src="/docs/before.jpg" alt="The camera plays an old photo of a mountain lake"><figcaption>Before: an old photo from the memory card</figcaption></figure>
+      <figure><img src="/docs/after.jpg" alt="The camera shows the man in front of it, with its settings around the edge"><figcaption>After: what the camera sees right now</figcaption></figure>
     </div>
   </section>
 
   <section id="quick" aria-label="Quick actions">
     <button id="quickTablet" role="switch"><span>Teleprompter tablet</span><i></i></button>
     <button id="quickSelf" role="switch"><span>Floating self-view</span><i></i></button>
-    <button id="quickPlay"><span id="quickPlayText">Start the script</span><kbd>⌃⌥P</kbd></button>
+    <button id="quickPlay"><span id="quickPlayText">Start the script</span><kbd id="quickKey"></kbd></button>
     <div><button id="open" class="white">Open Halfpress</button><button id="quit">Quit</button></div>
   </section>
 </main>
@@ -256,18 +279,34 @@
 
 <main id="settings" data-page="settings" aria-label="Settings" hidden>
   <div>
+    <header id="about">
+      <img src="/ui/logo.svg" alt="Halfpress">
+      <p><span id="version"></span><button id="checkUpdates" hidden>Check for updates</button></p>
+      <p class="links"><a href="https://didact.digital/halfpress/" target="_blank" rel="noopener">Website</a><a href="https://github.com/4IngoJ/a6000-hdmi-liveview/releases" target="_blank" rel="noopener">What’s new</a><a href="https://github.com/4IngoJ/a6000-hdmi-liveview" target="_blank" rel="noopener">Source code</a></p>
+    </header>
     <h2>Camera</h2>
     <dl>
       <div><dt>Connection</dt><dd><span id="setCamera"></span><button id="showGuide">Connection guide</button><button id="showIntro">Introduction</button></dd></div>
       <div hidden><dt>HDMI shows old photos</dt><dd><button id="unfixCamera">Bring the original back</button><button id="fixCamera">Fix the camera</button></dd></div>
       <div><dt><label for="card">Capture card</label></dt><dd><small id="cardInfo" class="soft"></small><select id="card"></select></dd></div>
       <div><dt>Lights at home</dt><dd><small class="soft">Marks shutter speeds that do not flicker</small><span class="segment" id="mains"></span></dd></div>
+    </dl>
+    <h2>This Mac</h2>
+    <dl>
       <div><dt>Save photos to</dt><dd><span id="folder"></span><button id="chooseFolder" class="appOnly">Change</button></dd></div>
       <div class="appOnly"><dt id="loginLabel">Open at login</dt><dd><button id="login" role="switch" aria-labelledby="loginLabel"><i></i></button></dd></div>
-      <div id="updateRow" hidden><dt id="updatesLabel">Look for updates daily</dt><dd><button id="checkUpdates">Check now</button><button id="updates" role="switch" aria-labelledby="updatesLabel"><i></i></button></dd></div>
+      <div id="updateRow" hidden><dt id="updatesLabel">Look for updates daily</dt><dd><button id="updates" role="switch" aria-labelledby="updatesLabel"><i></i></button></dd></div>
     </dl>
     <h2>In video calls</h2>
     <p>Pick <b id="cardName">the capture card</b> as the camera in Zoom, Teams or OBS. Exposure and white balance from here show up there at once. Grid, mirror and the other view tools stay in this app.</p>
+    <h2>Keys</h2>
+    <p>Click a key to change it, then press the new one. A key that is already in use swaps places.</p>
+    <dl id="keys" class="keys"></dl>
+    <div class="appOnly">
+      <h3>While another app is in front</h3>
+      <dl id="hotkeys" class="keys"></dl>
+    </div>
+    <button id="resetKeys" hidden>Use the original keys</button>
     <h2>Feedback</h2>
     <p id="feedbackHelp">Tell us what is broken or missing. Halfpress opens your text as a new issue on GitHub, where you read it once more and send it. You need a free GitHub account, and everyone can see the issue.</p>
     <div id="feedback">
@@ -279,17 +318,7 @@
     </div>
     <h2>Free to use</h2>
     <p>Halfpress is free and open source. If you want to, you can buy me a coffee.</p>
-    <p class="links"><a class="white" href="https://buymeacoffee.com/ingoj" target="_blank" rel="noopener">Buy me a coffee</a><a href="https://github.com/4IngoJ/a6000-hdmi-liveview" target="_blank" rel="noopener">Source code on GitHub</a></p>
-    <h2>Keys</h2>
-    <dl class="keys">
-      <div><dt>Photo, record</dt><dd><kbd>Space</kbd><kbd>R</kbd></dd></div>
-      <div><dt>Focus, held</dt><dd><kbd>A</kbd></dd></div>
-      <div><dt>Shutter, aperture, ISO, exposure</dt><dd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dd></div>
-      <div><dt>Turn the dial</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div>
-      <div><dt>Timer, looks, all settings</dt><dd><kbd>T</kbd><kbd>L</kbd><kbd>F</kbd></dd></div>
-      <div><dt>Picture only</dt><dd><kbd>D</kbd></dd></div>
-      <div class="appOnly"><dt>From any app: photo, record, script, self-view</dt><dd><kbd>⌃⌥C</kbd><kbd>⌃⌥R</kbd><kbd>⌃⌥P</kbd><kbd>⌃⌥V</kbd></dd></div>
-    </dl>
+    <p class="links"><a class="white" href="https://buymeacoffee.com/ingoj" target="_blank" rel="noopener">Buy me a coffee</a></p>
   </div>
 </main>
 
@@ -297,6 +326,7 @@
 <script src="/ui/compose.js"></script>
 <script src="/ui/setup.js"></script>
 <script src="/ui/intro.js"></script>
+<script src="/ui/keys.js"></script>
 <script src="/ui/app.js"></script>
 <script src="/ui/editor.js"></script>
 </body>

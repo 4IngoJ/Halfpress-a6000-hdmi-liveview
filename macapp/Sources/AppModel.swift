@@ -1,6 +1,5 @@
 import AppKit
 import AVFoundation
-import Carbon.HIToolbox
 import Observation
 import ServiceManagement
 import SwiftUI
@@ -24,11 +23,12 @@ final class AppModel {
     private var microphones: [Device] = []
     private var login = SMAppService.mainApp.status == .enabled
     private var selfViewOpen = false
+    private var shortcuts: [String: String]     // also work while another app is in front
     private var updates: Bool?      // looks for new versions by itself, nil if this app cannot
 
     @ObservationIgnored let helper: Helper
     @ObservationIgnored let server: FrameServer
-    @ObservationIgnored private var hotkeys: Hotkeys?
+    @ObservationIgnored private let hotkeys = Hotkeys()
     @ObservationIgnored private var awake: (any NSObjectProtocol)?
     @ObservationIgnored private lazy var selfView = PageWindow(name: "Self-view", floating: true) { [unowned self] in
         AnyView(RemoteView(model: self, view: "float"))
@@ -54,7 +54,7 @@ final class AppModel {
                           position: prompter.position, since: prompter.since.timeIntervalSince1970 * 1000, pace: prompter.pace),
             recording: recording.map { $0.timeIntervalSince1970 * 1000 }, recordTo: recordTo, problem: notice,
             picture: picture, cards: cards, microphones: microphones, microphone: chosenMicrophone ?? "",
-            selfView: selfViewOpen, login: login, updates: updates)
+            selfView: selfViewOpen, login: login, hotkeys: shortcuts, updates: updates)
         guard let data = try? JSONEncoder().encode(state) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
     }
@@ -68,6 +68,7 @@ final class AppModel {
         let environment = ProcessInfo.processInfo.environment
         let port = environment["A6000_PORT"].flatMap(UInt16.init) ?? 6331
         let framePort = environment["A6000_FRAMES"].flatMap(UInt16.init) ?? 6332
+        shortcuts = hotkeys.keys
         helper = Helper(port: port)
         server = FrameServer(port: framePort, pageOrigin: "http://127.0.0.1:\(port)")
         tablet = Tablet(server: server)
@@ -77,11 +78,11 @@ final class AppModel {
 
     func start() {
         updater.start()
-        hotkeys = Hotkeys([
-            (kVK_ANSI_C, { [unowned self] in Task { await self.send("shutter") } }),
-            (kVK_ANSI_R, { [unowned self] in record() }),
-            (kVK_ANSI_P, { [unowned self] in change { $0.toggle() } }),
-            (kVK_ANSI_V, { [unowned self] in selfView.toggle() }),
+        hotkeys.start([
+            "photo": { [unowned self] in Task { await self.send("shutter") } },
+            "record": { [unowned self] in record() },
+            "script": { [unowned self] in change { $0.toggle() } },
+            "selfView": { [unowned self] in selfView.toggle() },
         ])
         Task {
             do {
@@ -157,6 +158,11 @@ final class AppModel {
             server.capture.restart()
         case "selfView": selfView.toggle()
         case "login": toggleLogin()
+        case "hotkey":
+            let words = text.split(separator: " ").map(String.init)
+            guard words.count == 2 else { break }
+            notice = hotkeys.set(words[0], to: words[1]) ? "" : "macOS does not accept ⌃⌥\(words[1]). Another app may use it."
+            shortcuts = hotkeys.keys
         case "checkUpdates": updater.check()
         case "updates":
             updater.isAutomatic.toggle()

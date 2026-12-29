@@ -5,10 +5,10 @@ const PAGES = [
     list: [['HDMI capture card', 'Carries the picture. Needed.'], ['USB cable', 'Carries the controls and your photos. Needed.'], ['Light above the camera', 'Optional, but it helps the most.'], ['Teleprompter and tablet', 'Optional, to read a script while you look into the lens.']] },
   { picture: 'live', title: 'Change the picture during the call', text: 'Click shutter, aperture, ISO or exposure and turn the dial. Whoever is in the call sees it at once.',
     list: [['Looks', 'Save all camera settings under a name, for example one for daylight and one for the evening.'], ['View tools', 'Grid, histogram, focus peaking and zoom on the right. Only you see them.'], ['Zoom, Teams, OBS', 'Pick your capture card there as the camera.']] },
-  { picture: 'photos', title: 'Take photos and finish them here', text: 'Press the space bar. The photo lands on this Mac in full size, RAW included, and appears in the Library.',
+  { picture: 'photos', title: 'Take photos and finish them here', text: 'Click the shutter button or press the space bar. The photo lands on this Mac in full size, RAW included, and appears in the Library.',
     list: [['Editor', 'Light, colour, LUTs, frames and text. Your original file stays as it is.'], ['Styles', 'Save what you did and use it on the next photo.'], ['Timer and interval', 'For photos of yourself, or one every few seconds.']] },
   { picture: 'script', title: 'Read a script and keep eye contact', text: 'The prompter scrolls your text at the speed you talk.', app: true,
-    list: [['Second screen or tablet', 'An Android tablet by USB works too, also mirrored for teleprompter glass.'], ['From any app', '⌃⌥P starts and stops the script, ⌃⌥V shows a small window with your picture.']] },
+    list: [['Second screen or tablet', 'An Android tablet by USB works too, also mirrored for teleprompter glass.'], ['From any app', 'Keys start the script or show your picture in a small window. Change them under Settings.']] },
 ]
 const pages = () => PAGES.filter(p => app || !p.app)
 
@@ -32,10 +32,11 @@ function closeIntro() {
   intro.open = false; $('intro').hidden = true; document.body.classList.remove('introducing')
   prefs.intro = 'done'; keep('intro')
   if (!wizard.open) firstStart()
+  if (!wizard.open) go('home')
 }
 /** What a new user has not seen yet, one after the other */
 function firstStart() {
-  if (!prefs.intro) showIntro(0)
+  if (!prefs.intro) { go('live'); showIntro(0) }
   else if (!prefs.setup && state.setup) openSetup('patch', 'ask')
 }
 

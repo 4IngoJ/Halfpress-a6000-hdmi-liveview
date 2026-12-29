@@ -33,5 +33,6 @@ nonisolated struct PageState: Encodable, Sendable {
     let microphone: String
     let selfView: Bool
     let login: Bool
+    let hotkeys: [String: String]       // the letter or number for each, with Control and Option
     let updates: Bool?          // looks for new versions by itself, nil if this app cannot
 }
