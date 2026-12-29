@@ -1,5 +1,5 @@
 - The app opens on a new Home page: whether the camera is ready, the live picture, your script and your latest photos.
-- Every keyboard shortcut can be changed under Settings, also those that work while another app is in front.
+- The letter and number shortcuts can be changed under Settings, also those that work while another app is in front.
 - Buttons such as **Fix my camera**, shutter speed or ISO sometimes did not react to a click. Fixed.
 - Shortcuts follow the letter on the key. On a German keyboard, Z and Y were mixed up.
 - Settings show the version, with links to the website and the release notes.

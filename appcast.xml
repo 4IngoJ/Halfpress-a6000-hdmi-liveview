@@ -4,13 +4,17 @@
     <channel>
         <title>Halfpress</title>
         <item>
-            <title>2.4</title>
-            <pubDate>Tue, 29 Dec 2026 12:02:52 +0100</pubDate>
-            <sparkle:version>2.4</sparkle:version>
+            <title>2.5</title>
+            <pubDate>Tue, 29 Dec 2026 12:46:39 +0100</pubDate>
+            <sparkle:version>2.5</sparkle:version>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:fullReleaseNotesLink>https://github.com/4IngoJ/a6000-hdmi-liveview/releases</sparkle:fullReleaseNotesLink>
-            <description sparkle:format="markdown"><![CDATA[- Halfpress looks for a new version once a day and installs it when you say so. Settings can turn this off.]]></description>
-            <enclosure url="https://github.com/4IngoJ/a6000-hdmi-liveview/releases/download/v2.4/Halfpress-2.4.dmg" length="23793376" type="application/octet-stream"/>
+            <description sparkle:format="markdown"><![CDATA[- The app opens on a new Home page: whether the camera is ready, the live picture, your script and your latest photos.
+- The letter and number shortcuts can be changed under Settings, also those that work while another app is in front.
+- Buttons such as **Fix my camera**, shutter speed or ISO sometimes did not react to a click. Fixed.
+- Shortcuts follow the letter on the key. On a German keyboard, Z and Y were mixed up.
+- Settings show the version, with links to the website and the release notes.]]></description>
+            <enclosure url="https://github.com/4IngoJ/a6000-hdmi-liveview/releases/download/v2.5/Halfpress-2.5.dmg" length="23663928" type="application/octet-stream"/>
         </item>
     </channel>
 </rss>
