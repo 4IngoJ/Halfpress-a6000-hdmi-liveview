@@ -17,6 +17,7 @@ struct RemoteView: View {
             } actions: {
                 Button("Quit", action: quit)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if model.ready {
             PageView(url: view.isEmpty ? model.pageURL : model.pageURL.appending(queryItems: [URLQueryItem(name: "view", value: view)]),
                      framePort: model.server.port, state: model.pageState) { message, window in

@@ -38,7 +38,9 @@ final class Helper {
         self.process = process
         self.input = input
 
-        for _ in 0..<50 {
+        // Python can take several seconds after an update or on a busy Mac. If it fails, it exits, and the loop ends at once.
+        let end = ContinuousClock.now + .seconds(60)
+        while ContinuousClock.now < end {
             if await answers() { return }
             guard process.isRunning else { break }
             try await Task.sleep(for: .milliseconds(100))
