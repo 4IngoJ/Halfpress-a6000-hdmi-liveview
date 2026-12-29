@@ -31,7 +31,11 @@ final class PageCoordinator: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        action.request.url?.host() == url.host() && action.request.url?.port == url.port ? .allow : .cancel
+        guard let target = action.request.url else { return .cancel }
+        if target.host() == url.host() && target.port == url.port { return .allow }
+        // A clicked link to a web site opens in the browser, never in the app
+        if action.navigationType == .linkActivated && target.scheme == "https" { NSWorkspace.shared.open(target) }
+        return .cancel
     }
 
     /// "Add LUT files" on the page

@@ -1,6 +1,14 @@
-# a6000-hdmi-liveview
+# Halfpress for the Sony A6000
 
-Use a Sony A6000 as a webcam with the HDMI cable always plugged in.
+Use a Sony A6000 as a webcam with the HDMI cable always plugged in, and control it from your Mac.
+
+![Halfpress showing the live picture, with the aperture dial open](docs/halfpress.jpg)
+
+**[Download Halfpress for Mac](https://github.com/4IngoJ/a6000-hdmi-liveview/releases)** (Apple silicon, macOS 15 or newer) or see the [project page](https://didact.digital/halfpress/).
+
+Free to use. If you want to, you can [buy me a coffee](https://buymeacoffee.com/ingoj).
+
+## What the patch does
 
 With original firmware, the A6000 opens **playback** when it detects an HDMI device. A capture card then shows your last photo or the message "No memory card" instead of the live picture. This patch changes two bytes in the firmware so the camera stays in **live view**. The playback button and the menu keep working.
 
@@ -17,6 +25,9 @@ Both pictures come from an emulator without an image sensor, so the live view is
 - **This can brick your camera.** If it no longer starts, `restore` may not be able to reach it, and the only way back may be soldering. You do this at your own risk.
 - **Only for the ILCE-6000 with firmware 3.21.** The tool stops on any other model or version. The A5000, A5100 and A6300 are not supported.
 - Tested on one real camera, from a Mac with Apple silicon. Linux may work but is untested. Windows is not supported.
+- Patching from inside the Halfpress app has been tested on a simulated camera only. It runs the same `a6000_hdmi.py` that was tested in the terminal on the real one.
+- If your A6000 already shows the live picture over HDMI, you do not need the patch. The app works without it.
+- [SuperOpenMemories](https://github.com/RegenJacob/SuperOpenMemories) solves the same HDMI problem without writing to flash: an app on the camera changes the running program after every power-on.
 - The backup cannot read every bootloader part on every camera. The patch does not touch the bootloader.
 - This project is not affiliated with Sony. It contains no Sony firmware; the tool works on your own camera.
 
@@ -104,7 +115,7 @@ You can take photos (button or space bar), hold the focus, record movies, and ch
 - **Photos are saved on the Mac**, in full resolution, including RAW: `Pictures/A6000`, or `--folder DIR`. In PC Remote mode the A6000 sends photos to the computer, and it offers no setting for the memory card.
 - **Movies are recorded on the memory card** and are not copied to the Mac.
 - **Photos need the mode dial on a photo mode.** With the dial on Movie, the camera ignores the shutter button. Movies start in both positions.
-- The A6000 has no live picture over USB. Without a capture card the controls still work, but there is no preview.
+- The program does not read a live picture over USB. Without a capture card the controls still work, but there is no preview.
 - While the program runs, macOS cannot use the camera for anything else. It may stop the system's photo import service (`ptpcamerad`), which macOS starts again by itself.
 - The page is only reachable from your own computer.
 
@@ -170,6 +181,14 @@ python3 test_a6000_remote.py
 node test_compose.js
 ```
 
+## Use it, fork it, change it
+
+The code is under the [MIT License](LICENSE). You may use it, change it and share your own version, also commercially, as long as you keep the license text.
+
+- **Your own version:** [fork the repository](https://github.com/4IngoJ/a6000-hdmi-liveview/fork) and change it there. [Build it yourself](#build-it-yourself) explains how to make the app. Please give a changed app its own name and bundle identifier.
+- **This repository:** only the maintainer can change it. Bug reports are welcome as [issues](https://github.com/4IngoJ/a6000-hdmi-liveview/issues). Pull requests may be accepted or declined.
+- **Bug reports:** never attach your `backup` folder. It contains Sony firmware and the serial number of your camera.
+
 ## Credits
 
 - [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) by ma1co provides the USB access and the updater shell. It is included as a submodule.
@@ -178,5 +197,3 @@ node test_compose.js
 - [libusb](https://github.com/libusb/libusb) 1.0.29 (LGPL 2.1) is inside the Mac app as a separate, replaceable library, next to [Python](https://www.python.org) and the packages from `requirements.txt`. Their licenses are in the app under `Contents/Resources`.
 - [Lexend](https://github.com/googlefonts/lexend) is the typeface of the app, under the [SIL Open Font License](ui/Lexend-OFL.txt).
 - [a6k-emulator](https://github.com/Kagander/a6k-emulator) made it possible to test everything before touching a real camera.
-
-The code in this repository is under the [MIT License](LICENSE).
