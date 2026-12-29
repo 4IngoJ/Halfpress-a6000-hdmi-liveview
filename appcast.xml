@@ -4,16 +4,18 @@
     <channel>
         <title>Halfpress</title>
         <item>
-            <title>2.7</title>
-            <pubDate>Tue, 29 Dec 2026 18:16:12 +0100</pubDate>
-            <sparkle:version>2.7</sparkle:version>
+            <title>2.8</title>
+            <pubDate>Tue, 29 Dec 2026 19:38:49 +0100</pubDate>
+            <sparkle:version>2.8</sparkle:version>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:fullReleaseNotesLink>https://github.com/4IngoJ/Halfpress-a6000-hdmi-liveview/releases</sparkle:fullReleaseNotesLink>
-            <description sparkle:format="markdown"><![CDATA[- **Fix my camera** works on a real camera. In earlier versions, macOS could keep Halfpress from reaching it. Now macOS asks whether Halfpress may use a removable volume: that is your camera.
-- Halfpress tells you when to press OK on the camera and waits three minutes for it, not 30 seconds.
-- If the access or the OK is missing, Halfpress says what to do.
-- The checklist no longer shows old ticks with a grey button when you open it again.]]></description>
-            <enclosure url="https://github.com/4IngoJ/Halfpress-a6000-hdmi-liveview/releases/download/v2.7/Halfpress-2.7.dmg" length="22015985" type="application/octet-stream"/>
+            <description sparkle:format="markdown"><![CDATA[- Home tells you what to check before a call: battery, brightness, flicker, motion blur, focus and symbols in the picture. If nothing needs a look, it says so.
+- macOS warns you when the camera battery is down to 15 %, also while another app is in front.
+- Control-Option-L switches to your next look from any app. You can change the key in Settings.
+- The connection guide and Settings say how to keep the camera's symbols out of the picture.
+- The live picture in Halfpress is compressed less.
+- After the camera change, you can report on GitHub that it worked.]]></description>
+            <enclosure url="https://github.com/4IngoJ/Halfpress-a6000-hdmi-liveview/releases/download/v2.8/Halfpress-2.8.dmg" length="22868228" type="application/octet-stream"/>
         </item>
     </channel>
 </rss>
