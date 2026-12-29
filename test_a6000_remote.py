@@ -203,7 +203,17 @@ def test():
         cam.focus_result = 2
 
         # mode dial on Movie: say so instead of doing nothing
+        assert 'on Movie' in rejected(s.run, 'lock_focus')
         cam.props[0x500e][2] = 0x8051
+        cam.props[0x500a][2] = 32772
+        for after in 1, 32772, 1:                   # locks, goes back to AF-C, locks again
+            s.run('lock_focus')
+            assert cam.props[0x500a][2] == after and not cam.buttons[a.HALF_PRESS]
+        cam.focus_result, now = 3, a.time.monotonic
+        cam.props[0x500a][2] = 32772
+        a.time.monotonic = lambda t=iter(range(0, 9999, 2)): next(t)        # does not wait four seconds
+        assert 'no focus' in rejected(s.run, 'lock_focus') and cam.props[0x500a][2] == 32772 and not cam.buttons[a.HALF_PRESS]
+        a.time.monotonic, cam.focus_result = now, 2
         s.poll()
         assert 'mode dial' in rejected(s.run, 'shutter')
         cam.props[0x500e][2] = 3

@@ -40,7 +40,7 @@ You need a Sony A6000, an HDMI capture card, a micro HDMI and a micro USB cable,
 
 1. [Download Halfpress](https://github.com/4IngoJ/Halfpress-a6000-hdmi-liveview/releases) and drag it into Applications.
 2. Switch the camera on with HDMI plugged in. If it starts with an old photo, click **Fix my camera** in the app and follow the list. If not, skip this.
-3. Set **USB Connection** to **PC Remote** in the camera menu under Setup, and plug in both cables. **HDMI Info. Display: Off**, in the same menu, keeps the camera's symbols out of the picture.
+3. Set **USB Connection** to **PC Remote** in the camera menu under Setup, and plug in both cables. **HDMI Info. Display: Off**, in the same menu, keeps the camera's symbols out of the picture. For calls, turn the mode dial to **Movie**: the live picture is sharper there.
 4. Choose the capture card as the camera in Zoom, Teams or OBS.
 
 ## Before you change your camera

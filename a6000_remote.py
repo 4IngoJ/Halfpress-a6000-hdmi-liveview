@@ -39,6 +39,7 @@ PHOTO = 0xffffc001                                  # the oldest photo waiting i
 # Properties and buttons
 FOCUS_STATE, RAM_PHOTOS, RECORDING, BATTERY = 0xd213, 0xd215, 0xd21d, 0xd218
 EXPOSURE_MODE = 0x500e
+FOCUS_MODE, MF, AF_C = 0x500a, 1, 0x8004
 HALF_PRESS, FULL_PRESS, MOVIE = 0xd2c1, 0xd2c2, 0xd2c8
 DOWN, UP = 2, 1
 
@@ -289,6 +290,22 @@ class Camera:
 
     def focus(self, on):
         self.press(HALF_PRESS, DOWN if on else UP)
+
+    def lock_focus(self):
+        """Movie mode: focus once and lock it there, or go back to AF-C if it is locked. The lock is the camera's manual focus:
+        letting the button go ends its own lock at once, and holding it blocks ISO."""
+        self.refresh()
+        if not MODES.get(self.value(EXPOSURE_MODE), '').startswith('Movie'):
+            raise Rejected('This works with the mode dial on Movie.')
+        if self.value(FOCUS_MODE) == MF:
+            return self.set(FOCUS_MODE, AF_C)
+        try:
+            self.focus(True)
+            if not self.wait(lambda: self.value(FOCUS_STATE) in (2, 6), 4):
+                raise Rejected('The camera found no focus. More light on your face helps.')
+            self.set(FOCUS_MODE, MF)
+        finally:                                    # never leave the button pressed
+            self.focus(False)
 
     def shutter(self):
         self.refresh()                              # what the last poll saw may belong to an earlier press
@@ -786,6 +803,7 @@ class Session:
 
 def server(session, port):
     camera = {'shutter': lambda q: ('shutter',), 'focus': lambda q: ('focus', q['on'] is True),
+              'lock': lambda q: ('lock_focus',),
               'movie': lambda q: ('movie', q['on'] is True), 'set': lambda q: ('set', q['code'], q['value']),
               'step': lambda q: ('step', q['code'], q['direction'])}
 

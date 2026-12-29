@@ -7,7 +7,7 @@ const mode = new URLSearchParams(location.search).get('view') || ''        // ''
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 const tell = (name, value) => window.webkit.messageHandlers.app.postMessage({ name, value })
 const clock = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
-const SHUTTER = 0xd20d, APERTURE = 0x5007, ISO = 0xd21e, EV = 0x5010
+const SHUTTER = 0xd20d, APERTURE = 0x5007, ISO = 0xd21e, EV = 0x5010, RATIO = 0xd211
 const NAMES = { [SHUTTER]: 'Shutter', [APERTURE]: 'Aperture', [ISO]: 'ISO', [EV]: 'Exposure compensation' }
 let state = {}, mac = null, busy = false
 
@@ -108,8 +108,7 @@ async function send() {
 const dial = Dial($('dial'), n => selected && turn(selected, n))
 let drawn = null
 function pick(code) {
-  selected = selected === code && !$('dialBox').hidden ? null : code
-  $('dialBox').hidden = !selected
+  selected = selected === code ? null : code
   document.body.classList.toggle('dialed', !!selected)
   drawn = null; show()
 }
@@ -137,6 +136,8 @@ function showDial() {
   }
 }
 for (const b of $('values').children) b.onclick = () => pick(+b.dataset.code)
+// A click anywhere else closes the dial, and still does what it is there for
+document.addEventListener('click', e => { if (selected && !e.target.closest('#dock')) pick(selected) }, true)
 let scrolled = 0
 function scroll(e, code) {
   e.preventDefault()
@@ -149,8 +150,9 @@ $('dial').addEventListener('wheel', e => scroll(e, selected), { passive: false }
 
 // ---- everything the camera sets directly, on the system's own lists
 function fill(list, s) {
-  const wanted = JSON.stringify(s?.choices || [])
-  if (list.dataset.choices !== wanted) { list.replaceChildren(...(s?.choices || []).map(([v, t]) => new Option(list.title === 'White balance' && t === 'Auto' ? 'Auto WB' : t, v))); list.dataset.choices = wanted }
+  // On Movie the camera only knows these two; the lock is its manual focus
+  const choices = s?.code === 0x500a && movie() ? [[0x8004, 'AF-C'], [1, 'AF lock']] : s?.choices || [], wanted = JSON.stringify(choices)
+  if (list.dataset.choices !== wanted) { list.replaceChildren(...choices.map(([v, t]) => new Option(list.title === 'White balance' && t === 'Auto' ? 'Auto WB' : t, v))); list.dataset.choices = wanted }
   if (s && document.activeElement !== list) list.value = s.value
   list.disabled = busy || !s?.enabled
 }
@@ -232,11 +234,27 @@ $('record').onclick = () => {
   recording() ? start() : countdown(start)
 }
 let focusing = false
-const focus = on => { if (focusing !== on && (state.connected || !on)) { focusing = on; act('focus', { on }) } }
-$('focus').onpointerdown = e => { $('focus').setPointerCapture(e.pointerId); focus(true) }
-$('focus').onpointerup = $('focus').onpointercancel = $('focus').onblur = () => focus(false)
-$('focus').onkeydown = e => { if (['Space', 'Enter'].includes(e.code) && !e.repeat) { e.preventDefault(); focus(true) } }
-$('focus').onkeyup = () => focus(false)
+const focus = on => { if (focusing !== on && (state.connected || !on)) { focusing = on; return act('focus', { on }) } }
+// On Movie, AF locks the focus where it is found, and a second click lets the camera follow again
+const movie = () => /^Movie/.test(state.mode || ''), locked = () => movie() && setting(0x500a)?.value === 1
+let pressed, down = false
+const press = () => { if (!down) { down = true; pressed = locked() ? null : focus(true) } }
+async function letGo() {
+  if (!down) return
+  down = false
+  if (!movie()) return focus(false)
+  await pressed               // or the press could reach the camera last and stay
+  focusing = false
+  const before = locked()
+  await act('lock', {})
+  if (locked()) { fine('focus', 'MF Movie'); toast('Focus is locked. Click again for AF-C.') } else if (before) toast('AF-C follows you again')
+}
+const cancel = () => { down = false; focus(false) }
+$('focus').onpointerdown = e => { $('focus').setPointerCapture(e.pointerId); press() }
+$('focus').onpointerup = letGo
+$('focus').onpointercancel = $('focus').onblur = cancel
+$('focus').onkeydown = e => { if (['Space', 'Enter'].includes(e.code) && !e.repeat) { e.preventDefault(); press() } }
+$('focus').onkeyup = letGo
 const showTimer = segment('timer', [[0, 'Off'], [3, '3 s'], [10, '10 s']], v => { prefs.timer = v; keep('timer'); show() })
 for (const id of ['count', 'every']) $(id).onchange = () => { if ($(id).validity.valid) { prefs[id] = +$(id).value; keep(id) } }
 $('interval').onsubmit = e => {
@@ -259,7 +277,9 @@ function show() {
   if (page === 'home') showHome()
 
   $('brackets').className = [2, 6].includes(state.focus) ? 'locked' : [3, 7].includes(state.focus) ? 'failed' : ''
-  $('focus').className = $('brackets').className; $('focus').disabled = !on
+  $('focus').className = locked() ? 'locked' : $('brackets').className; $('focus').disabled = !on
+  if ($('focus').textContent !== (locked() ? 'AFL' : 'AF')) $('focus').textContent = locked() ? 'AFL' : 'AF'
+  $('focus').setAttribute('aria-pressed', locked())
   $('shutter').disabled = !on || busy || !!state.recording
   $('record').disabled = !recording() && (app ? mac?.recordTo === 'camera' ? !on : !picture : !on || busy)
   $('record').className = recording() ? 'recording' : ''
@@ -325,6 +345,7 @@ const FIXES = {
   shutter: () => { go('live'); if (selected !== SHUTTER) pick(SHUTTER) },
   slow: () => { go('live'); if (selected !== ISO) pick(ISO) },
   focus: () => go('live'),
+  bars: () => act('set', { code: RATIO, value: 2 }),
 }
 function showChecks(list) {
   const key = JSON.stringify(list)
@@ -348,7 +369,7 @@ function showChecks(list) {
 }
 function showHome() {
   const on = !!state.connected, size = mac?.picture?.width ? `${mac.picture.width} × ${mac.picture.height}` + (mac.picture.fps ? ` at ${mac.picture.fps} fps` : '') : ''
-  const list = on && picture ? checks({ battery: state.battery, shutter: setting(SHUTTER)?.text, auto: !setting(SHUTTER)?.enabled, focusMode: setting(0x500a)?.value, light, mains: prefs.mains, worked: prefs.worked }, prefs.fine) : []
+  const list = on && picture ? checks({ battery: state.battery, shutter: setting(SHUTTER)?.text, auto: !setting(SHUTTER)?.enabled, focusMode: setting(0x500a)?.value, ratio: setting(RATIO)?.enabled ? setting(RATIO).value : 0, light, mains: prefs.mains, worked: prefs.worked, mode: state.mode }, prefs.fine) : []
   const due = list.filter(c => c.id !== 'worked').length
   showChecks(list)
   const [title, text] = state.gone ? ['The camera program stopped', state.message]
@@ -605,11 +626,11 @@ document.onkeydown = e => {
   const key = keyOf(e), id = Object.keys(ACTIONS).find(id => keyFor(id) === key)
   if (!id || (key === 'Space' && e.target.tagName === 'BUTTON')) return         // the space bar presses the button that has the focus
   e.preventDefault()
-  if (id === 'focus') return e.repeat || focus(true)
+  if (id === 'focus') return e.repeat || press()
   if (id !== 'photo' || !e.repeat) ACTIONS[id][2]()
 }
-document.onkeyup = e => { if (keyOf(e) === keyFor('focus')) focus(false) }
-window.onblur = () => focus(false)      // the key may be let go in another window
+document.onkeyup = e => { if (keyOf(e) === keyFor('focus')) letGo() }
+window.onblur = cancel      // the key may be let go in another window
 
 // ---- the picture
 const hint = text => { $('hint').textContent = text }

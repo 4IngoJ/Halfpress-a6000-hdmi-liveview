@@ -67,6 +67,15 @@ To repeat this, apply `tools/pmca-socket` from the emulator to a separate checko
 
 The emulator cannot show a live picture and did not produce a picture after a quick restart. Both were tested on the real camera.
 
+## Live picture: Movie or photo mode
+
+The A6000 sends a better live picture over HDMI when the mode dial is on Movie. Compared on 29 December 2026 with the same scene, f/1.4, 1/50 and ISO 400, photo mode had soft hair and glasses, coloured noise and doubled edges on a keyboard. In Movie mode those details were there and most of the coloured noise was gone. [EOSHD](https://www.eoshd.com/news/surprise-sony-alpha-a6000-video-mode-huge-improvement) saw the same on the camera's own screen in 2014.
+
+- **Format.** Movie fills 1920 × 1080 even with Aspect Ratio on 3:2. In photo mode, 3:2 leaves about 150 black pixels on each side, and 16:9 leaves none.
+- **Exposure.** Movie has its own exposure mode in the camera menu. On aperture priority the camera chose 1/200 under a lamp and the picture was dark; +2 EV brought it to 1/50.
+- **Focus.** Movie accepts AF-C and MF only; AF-S, AF-A and DMF leave it on AF-C. On the tested camera with a Sigma 16mm F1.4 DC DN, AF-C sometimes lost a person who sat still, after 1 to 26 seconds, and then nothing in the picture was sharp. It happened with and without the glass of a teleprompter in front of the lens. It also happened with the USB cable unplugged. After Lock-on AF was turned off in the camera menu, the user reported that AF-C stayed on them. A half press over USB found the face within a second, but its lock ended about a second after letting go. Holding it kept the lock, and the camera then ignored ISO steps. So Halfpress locks by switching to MF during the half press, and a second click sets AF-C again.
+- **Photos** need a photo mode. Halfpress says so when you press the shutter button.
+
 ## What the camera can do over USB
 
 An A6000 with firmware 3.21 in PC Remote mode answered the question for its functions (`0x9202`) on 29 December 2026 like this:

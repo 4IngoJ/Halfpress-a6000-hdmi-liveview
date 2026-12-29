@@ -1,6 +1,4 @@
-- Home tells you what to check before a call: battery, brightness, flicker, motion blur, focus and symbols in the picture. If nothing needs a look, it says so.
-- macOS warns you when the camera battery is down to 15 %, also while another app is in front.
-- Control-Option-L switches to your next look from any app. You can change the key in Settings.
-- The connection guide and Settings say how to keep the camera's symbols out of the picture.
-- The live picture in Halfpress is compressed less.
-- After the camera change, you can report on GitHub that it worked.
+- Home tells you how to get a clearly sharper live picture: turn the mode dial on the camera to Movie. This also helps in Zoom and Teams.
+- If you stay in a photo mode with black bars left and right, Home offers to switch the camera to 16:9.
+- On Movie, one click on AF focuses on you and locks the focus. A second click goes back to AF-C, which follows you.
+- The dial closes when you click anywhere outside the control bar.
