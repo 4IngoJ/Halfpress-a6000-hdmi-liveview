@@ -37,8 +37,9 @@ if [ -z "${DMG:-}" ] && [ -d ../guide ]; then cp -R ../guide "$res/"; fi     # y
 
 rsync -a --exclude .git --exclude __pycache__ ../vendor/Sony-PMCA-RE "$res/vendor/"
 cp "$home/bin/python3.13" "$res/python/bin/"
+# _sysconfigdata holds paths of this Mac, with your user name
 rsync -a --exclude __pycache__ --exclude site-packages --exclude ensurepip --exclude idlelib --exclude tkinter --exclude turtledemo \
-    --exclude pydoc_data --exclude 'config-*' --exclude '_tkinter*' --exclude test "$home/lib/python3.13" "$res/python/lib/"
+    --exclude pydoc_data --exclude 'config-*' --exclude '_tkinter*' --exclude test --exclude '_sysconfigdata*' "$home/lib/python3.13" "$res/python/lib/"
 uv pip install --quiet --python "$python" --python-platform aarch64-apple-darwin --target "$res/lib" -r ../requirements.txt
 rm -rf "$res/lib/bin" "$res/lib/.lock"
 cp $dylib "$res/lib/libusb-1.0.dylib"
