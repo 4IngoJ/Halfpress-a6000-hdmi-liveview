@@ -67,7 +67,7 @@ codesign --verify --deep --strict "$app"
 # Can this Python load everything that patching a camera needs?
 env -i PYTHONPATH="$res/lib:$res/vendor/Sony-PMCA-RE" PYTHONDONTWRITEBYTECODE=1 "$res/python/bin/python3.13" -W ignore -c '
 import sys, usb.backend.libusb1 as libusb, pmca.commands.usb, pmca.platform, pmca.platform.backend.usb, pmca.usb.driver.generic.libusb
-assert libusb.get_backend(find_library=lambda _: sys.argv[1])' "$res/lib/libusb-1.0.dylib"
+assert libusb.get_backend(find_library=lambda _: sys.argv[1])' "$PWD/$res/lib/libusb-1.0.dylib"
 echo "Built $(pwd)/$app"
 
 [ -n "${DMG:-}" ] || exit 0
