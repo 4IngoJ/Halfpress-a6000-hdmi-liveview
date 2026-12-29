@@ -2,7 +2,7 @@
 
 Use a Sony A6000 as a webcam with the HDMI cable always plugged in, and control it from your Mac.
 
-![Halfpress showing the live picture, with the aperture dial open](docs/halfpress.jpg)
+![Halfpress showing the live picture of a man at his desk, with the aperture dial open](docs/halfpress.jpg)
 
 **[Download Halfpress for Mac](https://github.com/4IngoJ/a6000-hdmi-liveview/releases)** (Apple silicon, macOS 15 or newer) or see the [project page](https://didact.digital/halfpress/).
 
@@ -14,9 +14,9 @@ With original firmware, the A6000 opens **playback** when it detects an HDMI dev
 
 | Original | Patched |
 | --- | --- |
-| ![HDMI output with the message "Keine Speicherkarte. Wiedergabe nicht möglich."](docs/before.png) | ![HDMI output with the shooting display](docs/after.png) |
+| ![Playback on the HDMI output: an old photo of a mountain lake](docs/readme-before.jpg) | ![Live view on the HDMI output: a man in front of the camera, with the exposure settings around the edge](docs/readme-after.jpg) |
 
-Both pictures come from an emulator without an image sensor, so the live view is black there. The menu language is German.
+This is an illustration: the symbols on the right come from an emulator of the camera software, the photos were added.
 
 **On a Mac, the easiest way is [Halfpress](#mac-app).** The app guides you through the backup and the patch, then controls the camera. The steps under Setup do the same in the terminal.
 
@@ -148,7 +148,7 @@ While no camera is found, the app shows which cable goes into which port and the
 
 The app looks for a new version once a day and installs it when you say so. For that it reads [appcast.xml](appcast.xml) from GitHub and sends nothing about you or your camera. Settings can turn this off. It only accepts updates signed with the same Apple certificate. An app you build yourself does not look for updates.
 
-The pictures of the camera in the introduction and the connection guide were made with AI from real photos. The markings on a real camera can look slightly different.
+The man and the lake in the pictures above were made with AI. The pictures of the camera in the introduction and the connection guide were made with AI from real photos. The markings on a real camera can look slightly different.
 
 ### Tablet under the teleprompter glass
 
