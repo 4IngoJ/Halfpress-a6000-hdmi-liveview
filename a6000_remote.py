@@ -863,10 +863,10 @@ def main():
     try:
         import usb.backend.libusb1 as libusb
     except ImportError:
-        sys.exit('pyusb is missing, see "Setup" in README.md')
+        sys.exit('pyusb is missing, see "Setup" in docs/terminal.md')
     paths = [os.path.join(ROOT, 'lib', 'libusb-1.0.dylib'), None, '/opt/homebrew/lib/libusb-1.0.dylib', '/usr/local/lib/libusb-1.0.dylib']
     if not any(libusb.get_backend(find_library=p and (lambda _, p=p: p)) for p in paths):
-        sys.exit('libusb is missing, see "Setup" in README.md')
+        sys.exit('libusb is missing, see "Setup" in docs/terminal.md')
     folder = args.folder and os.path.abspath(args.folder)
     if folder:
         os.makedirs(folder, exist_ok=True)

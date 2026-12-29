@@ -1,5 +1,7 @@
 # How it works
 
+The tool writes one 512-byte sector, in which two bytes differ. Before that it checks model, version and a checksum of the firmware, and compares the whole 100 MB partition with your backup. Afterwards it reads the partition back. If anything differs, it writes the original sector again.
+
 All addresses are for the ILCE-6000 with firmware 3.21.
 
 ## Cause

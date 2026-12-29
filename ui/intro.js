@@ -41,7 +41,7 @@ function firstStart() {
 }
 
 // ---- feedback: a link that fills in the issue form on GitHub. The user sends it there, so the app needs no account and no token.
-const REPO = 'https://github.com/4IngoJ/a6000-hdmi-liveview'
+const REPO = 'https://github.com/4IngoJ/Halfpress-a6000-hdmi-liveview'
 let kind = 'problem'
 /** Nothing here may say who or where the user is: issues are public */
 const facts = () => [`Halfpress ${app?.version || 'in a browser'}`, app?.macOS && `macOS ${app.macOS}`,

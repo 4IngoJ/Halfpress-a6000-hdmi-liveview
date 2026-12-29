@@ -10,8 +10,8 @@
 set -eu
 cd "$(dirname "$0")"
 [ -z "${DMG:-}" ] || [ -n "${SIGN:-}" ] || { echo "Set SIGN: other Macs do not open an unsigned app."; exit 1; }
-repo=https://github.com/4IngoJ/a6000-hdmi-liveview
-feed=${FEED:-https://raw.githubusercontent.com/4IngoJ/a6000-hdmi-liveview/main/appcast.xml}
+repo=https://github.com/4IngoJ/Halfpress-a6000-hdmi-liveview
+feed=${FEED:-https://raw.githubusercontent.com/4IngoJ/Halfpress-a6000-hdmi-liveview/main/appcast.xml}
 version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
 [ -d ../vendor/Sony-PMCA-RE/pmca ] || { echo "Run first: git submodule update --init"; exit 1; }
 

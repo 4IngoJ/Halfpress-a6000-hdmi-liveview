@@ -323,16 +323,16 @@ def connect(action):
         try:
             import usb.backend.libusb1 as libusb
         except ImportError:
-            sys.exit('pyusb is missing, see "Setup" in README.md')
+            sys.exit('pyusb is missing, see "Setup" in docs/terminal.md')
         paths = [os.path.join(ROOT, 'lib', 'libusb-1.0.dylib'), None, '/opt/homebrew/lib/libusb-1.0.dylib', '/usr/local/lib/libusb-1.0.dylib']
         if not any(libusb.get_backend(find_library=p and (lambda _, p=p: p)) for p in paths):
-            sys.exit('libusb is missing, see "Setup" in README.md')
+            sys.exit('libusb is missing, see "Setup" in docs/terminal.md')
     try:
         from pmca.commands import usb as pmca_usb
         from pmca.platform import PropertyInterface
         from pmca.platform.backend.usb import UsbPlatformBackend
     except ImportError as e:
-        sys.exit('%s. See "Setup" in README.md (git submodule update --init)' % e)
+        sys.exit('%s. See "Setup" in docs/terminal.md (git submodule update --init)' % e)
     result = []
 
     def complete(device):
