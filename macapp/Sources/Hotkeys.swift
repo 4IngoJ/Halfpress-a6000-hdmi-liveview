@@ -4,7 +4,7 @@ import Foundation
 /// Shortcuts that also work while another app is in front, for example during a call. They need no permission.
 /// All with Control and Option held.
 final class Hotkeys {
-    static let original = ["photo": "C", "record": "R", "script": "P", "selfView": "V", "look": "L"]
+    static let original = ["photo": "C", "record": "R", "selfView": "V", "look": "L"]
     private static var actions: [UInt32: () -> Void] = [:]
 
     /// The letter or number for each action

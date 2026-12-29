@@ -4,16 +4,14 @@ import Observation
 import ServiceManagement
 import SwiftUI
 
-/// Owns the camera program, the preview server, recording and the teleprompter.
+/// Owns the camera program, the preview server and recording.
 @Observable
 final class AppModel {
     private(set) var ready = false
     private(set) var problem: String?
     private(set) var camera = CameraState()
-    let tablet: Tablet
     let updater = Updater()
 
-    private var prompter = AppModel.savedPrompter()
     private var recordTo = UserDefaults.standard.string(forKey: "recordTo") ?? "mac"
     private var microphone = UserDefaults.standard.string(forKey: "microphone")     // "" is no sound, nil the system's choice
     private var recording: Date?
@@ -31,15 +29,11 @@ final class AppModel {
     @ObservationIgnored private let hotkeys = Hotkeys()
     @ObservationIgnored private let battery = BatteryWarning()
     @ObservationIgnored private var awake: (any NSObjectProtocol)?
-    @ObservationIgnored private lazy var selfView = PageWindow(name: "Self-view", floating: true) { [unowned self] in
+    @ObservationIgnored private lazy var selfView = PageWindow(name: "Self-view") { [unowned self] in
         AnyView(RemoteView(model: self, view: "float"))
     } onChange: { [unowned self] in selfViewOpen = $0 }
-    @ObservationIgnored private lazy var prompterWindow = PageWindow(name: "Prompter", floating: false) { [unowned self] in
-        AnyView(PageView(url: displayURL, framePort: server.port, state: "{}") { _, _ in })
-    } onChange: { [unowned self] in tablet.window = $0 }
 
     private var recorder: Recorder { server.capture.recorder }
-    private var displayURL: URL { URL(string: "http://127.0.0.1:\(server.port)/tablet")! }
 
     var hasUnsavedPhoto: Bool { camera.message?.hasPrefix("PHOTO NOT SAVED") == true }
     var isChangingCamera: Bool { camera.setup?.busy == true }
@@ -49,10 +43,6 @@ final class AppModel {
     /// What the pages show about the app, as a JavaScript object
     var pageState: String {
         let state = PageState(
-            tablet: .init(on: tablet.on, window: tablet.window, status: tablet.status, mirrorH: tablet.mirrorH, mirrorV: tablet.mirrorV,
-                          turns: tablet.turns, lag: tablet.lag),
-            script: .init(show: prompter.show, speed: prompter.speed, size: prompter.size, playing: prompter.playing,
-                          position: prompter.position, since: prompter.since.timeIntervalSince1970 * 1000, pace: prompter.pace),
             recording: recording.map { $0.timeIntervalSince1970 * 1000 }, recordTo: recordTo, problem: notice,
             picture: picture, cards: cards, microphones: microphones, microphone: chosenMicrophone ?? "",
             selfView: selfViewOpen, login: login, hotkeys: shortcuts, updates: updates)
@@ -72,8 +62,6 @@ final class AppModel {
         shortcuts = hotkeys.keys
         helper = Helper(port: port)
         server = FrameServer(port: framePort, pageOrigin: "http://127.0.0.1:\(port)")
-        tablet = Tablet(server: server)
-        server.show(prompter)
         updater.isBusy = { [unowned self] in isRecording || isChangingCamera }
     }
 
@@ -82,7 +70,6 @@ final class AppModel {
         hotkeys.start([
             "photo": { [unowned self] in Task { await self.send("shutter") } },
             "record": { [unowned self] in record() },
-            "script": { [unowned self] in change { $0.toggle() } },
             "selfView": { [unowned self] in selfView.toggle() },
             "look": { [unowned self] in Task { await self.send("wear") } },
         ])
@@ -95,8 +82,6 @@ final class AppModel {
                 problem = error.localizedDescription
                 return
             }
-            // For trying the tablet page in a browser without clicking through the app
-            if ProcessInfo.processInfo.environment["A6000_TABLET"] != nil { tablet.toggle() }
             while !Task.isCancelled {
                 camera = await helper.state()
                 refresh()
@@ -106,7 +91,6 @@ final class AppModel {
     }
 
     private func refresh() {
-        tablet.refreshLag()
         picture = server.capture.picture
         cards = Device.cards
         if updater.isAvailable { updates = updater.isAutomatic }       // also set in Sparkle's own window
@@ -114,9 +98,8 @@ final class AppModel {
         recording = recorder.since
         if !recorder.problem.isEmpty { notice = recorder.problem }
         if let warning = battery.check(camera.battery) { notice = warning }
-        if prompter.playing && prompter.now >= 1 { change { $0.settle() } }
-        // A sleeping display in the middle of a recording or a talk helps nobody
-        let busy = isRecording || isChangingCamera || tablet.on || tablet.window || selfViewOpen
+        // A sleeping display in the middle of a recording or a call helps nobody
+        let busy = isRecording || isChangingCamera || selfViewOpen
         if busy, awake == nil {
             awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "The camera is in use")
         } else if !busy, let awake {
@@ -131,24 +114,12 @@ final class AppModel {
     }
 
     func stop() {
-        tablet.stop()
         helper.stop()
     }
 
     func handle(_ message: Message, in window: NSWindow?, openWindow: () -> Void) {
         let text = message.text ?? ""
         switch message.name {
-        case "tablet": tablet.toggle()
-        case "prompterWindow": prompterWindow.toggle()
-        case "mirrorH": tablet.mirrorH.toggle()
-        case "mirrorV": tablet.mirrorV.toggle()
-        case "rotate": tablet.turns = (tablet.turns + 1) % 4
-        case "script": change { $0.settle(); $0.text = text }
-        case "show": if let show = Prompter.Show(rawValue: text) { change { $0.show = show } }
-        case "speed": if let number = message.number { change { $0.settle(); $0.speed = min(400, max(20, number)) } }
-        case "size": if let number = message.number { change { $0.size = min(20, max(2, number)) } }
-        case "play": change { $0.toggle() }
-        case "seek": if let number = message.number { change { $0.position = min(1, max(0, number)); $0.since = .now } }
         case "record": record()
         case "recordTo" where ["mac", "camera"].contains(text):
             recordTo = text
@@ -180,18 +151,6 @@ final class AppModel {
         case "quit": NSApp.terminate(nil)
         default: break
         }
-    }
-
-    private func change(_ edit: (inout Prompter) -> Void) {
-        edit(&prompter)
-        server.show(prompter)
-        var saved = prompter
-        saved.playing = false
-        if let data = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: "prompter") }
-    }
-
-    private static func savedPrompter() -> Prompter {
-        UserDefaults.standard.data(forKey: "prompter").flatMap { try? JSONDecoder().decode(Prompter.self, from: $0) } ?? Prompter()
     }
 
     private func record() {

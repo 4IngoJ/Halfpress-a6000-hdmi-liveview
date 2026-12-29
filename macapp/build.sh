@@ -50,7 +50,7 @@ framework=$app/Contents/Frameworks/Sparkle.framework
 cp -R $sparkle/Sparkle.framework "$app/Contents/Frameworks/"
 rm -rf "$framework"/XPCServices "$framework"/Versions/B/XPCServices "$framework"/*eaders "$framework"/Modules \
     "$framework"/Versions/B/*eaders "$framework"/Versions/B/Modules     # for sandboxed apps, and for building
-cp ../a6000_remote.py ../a6000_hdmi.py tablet.html "$res/"
+cp ../a6000_remote.py ../a6000_hdmi.py "$res/"
 cp ../docs/before.jpg ../docs/after.jpg "$res/docs/"
 cp -R ../ui icons/*Template.svg "$res/"
 

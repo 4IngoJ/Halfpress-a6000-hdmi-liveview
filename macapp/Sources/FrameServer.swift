@@ -2,15 +2,9 @@ import CoreImage
 import Network
 import Synchronization
 
-/// Serves JPEG pictures to the app's pages and to the tablet. Listens on 127.0.0.1 only;
-/// the tablet reaches it through `adb reverse` over USB.
+/// Serves JPEG pictures to the app's pages. Listens on 127.0.0.1 only.
 nonisolated final class FrameServer: Sendable {
     let port: UInt16
-    let display = Mutex(Display())
-    private let prompter = Mutex((version: 1, state: Prompter()))
-    /// Milliseconds from capture to picture on the tablet, as measured by the tablet page
-    let lag = Mutex(0)
-
     private let pageOrigin: String
     let capture = Capture()
     private let context = CIContext()
@@ -66,65 +60,21 @@ nonisolated final class FrameServer: Sendable {
         }
 
         switch url.path {
-        case "/tablet":
-            guard let file = Bundle.main.url(forResource: "tablet", withExtension: "html"),
-                  let page = try? Data(contentsOf: file) else { return reply("404 Not Found", text: "not found") }
-            return reply("200 OK", type: "text/html; charset=utf-8", body: page)
-        case "/Lexend.ttf":
-            guard let file = Bundle.main.url(forResource: "Lexend", withExtension: "ttf", subdirectory: "ui"),
-                  let font = try? Data(contentsOf: file) else { return reply("404 Not Found", text: "not found") }
-            return reply("200 OK", type: "font/ttf", body: font)
-        case "/prompter":
-            let after = url.queryItems?.first { $0.name == "after" }?.value.flatMap(Int.init) ?? 0
-            return await script(after: after)
-        case "/frame/mac", "/frame/tablet":
-            let query = Dictionary((url.queryItems ?? []).map { ($0.name, Int($0.value ?? "") ?? 0) }) { first, _ in first }
-            let forTablet = url.path == "/frame/tablet"
-            if forTablet, let measured = query["lag"], measured > 0 { lag.withLock { $0 = measured } }
-            return await picture(after: query["after"] ?? 0, forTablet: forTablet)
+        case "/frame/mac":
+            return await picture(after: url.queryItems?.first { $0.name == "after" }?.value.flatMap(Int.init) ?? 0)
         default:
             return reply("404 Not Found", text: "not found")
         }
     }
 
-    /// Every change reaches the displays at once, because they wait for the next version
-    func show(_ state: Prompter) {
-        prompter.withLock { $0 = ($0.version + 1, state) }
-    }
-
-    func show(_ new: Display) {
-        let changed = display.withLock { old in
-            defer { old = new }
-            return old != new
-        }
-        if changed { prompter.withLock { $0.version += 1 } }
-    }
-
-    private func script(after: Int) async -> Data {
-        let deadline = ContinuousClock.now + .seconds(2)
-        while prompter.withLock({ $0.version }) == after, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        let (version, state) = prompter.withLock { $0 }, display = display.withLock { $0 }
-        let answer = PrompterAnswer(version: version, on: display.on, show: state.show, text: state.text, speed: state.speed, size: state.size,
-                                    playing: state.playing, position: state.now, pace: state.pace,
-                                    mirrorH: display.mirrorH, mirrorV: display.mirrorV, turns: display.turns)
-        return reply("200 OK", type: "application/json", body: (try? JSONEncoder().encode(answer)) ?? Data())
-    }
-
     /// Waits for a picture other than number `after`
-    private func picture(after: Int, forTablet: Bool) async -> Data {
+    private func picture(after: Int) async -> Data {
         let deadline = ContinuousClock.now + .seconds(1)
         while ContinuousClock.now < deadline {
-            let settings = display.withLock { $0 }
-            if forTablet && !settings.on {
-                return reply("503 Service Unavailable", text: "The display is off. Switch it on under Prompter in the Mac app.")
-            }
             if let frame = capture.frame(), frame.number != after {
-                let image = forTablet ? settings.apply(to: frame.image) : frame.image
                 let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
                 guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                      let jpeg = context.jpegRepresentation(of: image, colorSpace: space, options: [quality: forTablet ? 0.7 : 0.9]) else { break }
+                      let jpeg = context.jpegRepresentation(of: frame.image, colorSpace: space, options: [quality: 0.9]) else { break }
                 return reply("200 OK", type: "image/jpeg", body: jpeg,
                              extra: "X-Seq: \(frame.number)\r\nX-Age: \(Int(frame.age * 1000))\r\nX-Level: \(capture.recorder.level)\r\n")
             }

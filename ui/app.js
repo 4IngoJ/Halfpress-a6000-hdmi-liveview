@@ -329,7 +329,6 @@ function go(to) {
   for (const b of all('#nav button')) b.dataset.go === (to === 'editor' ? 'library' : to) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')
   document.body.classList.remove('clean')
   if (to === 'library' || to === 'home') library()
-  if (to === 'prompter') drawProgress()
   if (to === 'editor') draw()
   show()
 }
@@ -380,9 +379,6 @@ function showHome() {
   write('homeTitle', title); write('homeText', text || '')
   $('homeLive').hidden = !picture; $('homeGuide').hidden = (on && picture) || !!state.gone; $('homeGuide').classList.toggle('white', !picture)
   $('homeFrame').hidden = !picture; $('homeRig').hidden = picture
-  const script = $('script').value.trim(), minutes = script.split(/\s+/).length / (mac?.script.speed || 140)
-  write('homeScript', script.replace(/\s+/g, ' ') || 'Write what you want to say and read it while you look into the lens.')
-  write('homeTime', !script ? '' : minutes < 1 ? 'Less than a minute' : `About ${Math.round(minutes)} min at your speed`)
 }
 // Panels sit above the button that opens them
 for (const panel of all('.panel')) panel.addEventListener('toggle', e => {
@@ -532,50 +528,13 @@ function marks() {
 }
 setInterval(() => { if (!document.hidden && page === 'live' && (prefs.view.peaking || prefs.view.zebra || prefs.view.histogram)) marks() }, 100)
 
-// ---- light bars: microphone level and script progress
+// ---- light bars: the microphone level
 const levels = Array(9).fill(0)
 function level(value) {
   levels.push(value); levels.shift()
   const c = $('level'), paint = c.getContext('2d')
   paint.clearRect(0, 0, 88, 32); paint.fillStyle = '#fff'
   levels.forEach((v, i) => { const tall = 5 + v / 100 * 27; paint.beginPath(); paint.roundRect(i * 10 + 1, 16 - tall / 2, 4, tall, 2); paint.fill() })
-}
-
-// ---- prompter
-const position = () => mac ? Math.min(1, mac.script.position + (mac.script.playing ? Math.max(0, Date.now() - mac.script.since) / 1000 * mac.script.pace : 0)) : 0
-function drawProgress() {
-  const c = $('progress'), ratio = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight
-  if (!w || !mac) return
-  if (c.width !== Math.round(w * ratio)) Object.assign(c, { width: Math.round(w * ratio), height: Math.round(h * ratio) })
-  const paint = c.getContext('2d'), at = position(), count = Math.floor(w / 9)
-  paint.setTransform(ratio, 0, 0, ratio, 0, 0); paint.clearRect(0, 0, w, h)
-  for (let i = 0; i < count; i++) {
-    const x = i * w / count + 2, off = i / count - at, near = Math.exp(-((off * count / 3.2) ** 2)), tall = 8 + near * 28
-    paint.globalAlpha = off < 0 ? 0.9 : 0.26 + near * 0.74; paint.fillStyle = '#fff'
-    paint.shadowColor = '#9db8ff'; paint.shadowBlur = near > 0.5 ? 10 * ratio : 0
-    paint.beginPath(); paint.roundRect(x, h / 2 - tall / 2, 2, tall, 1); paint.fill()
-  }
-  paint.shadowBlur = 0
-  const left = mac.script.pace ? (1 - at) / mac.script.pace : 0
-  $('remaining').textContent = left ? clock(left) : '0:00'
-  c.setAttribute('aria-valuenow', Math.round(at * 100)); c.setAttribute('aria-valuetext', clock(left) + ' left')
-  if (mac.script.playing) { const s = $('script'); s.scrollTop = at * (s.scrollHeight - s.clientHeight) }
-}
-function animate() {
-  if (page === 'prompter' && mac?.script.playing) drawProgress()
-  requestAnimationFrame(animate)
-}
-const seek = e => { const r = $('progress').getBoundingClientRect(); tell('seek', Math.max(0, Math.min(1, (e.clientX - r.x) / r.width))) }
-$('progress').onpointerdown = e => { $('progress').setPointerCapture(e.pointerId); seek(e) }
-$('progress').onpointermove = e => { if (e.buttons) seek(e) }
-$('progress').onkeydown = e => { const by = { ArrowLeft: -0.02, ArrowRight: 0.02 }[e.code]; if (by) { e.preventDefault(); tell('seek', Math.max(0, Math.min(1, position() + by))) } }
-let typing
-$('script').oninput = () => { clearTimeout(typing); typing = setTimeout(() => tell('script', $('script').value), 250) }
-const showShow = segment('show', [['picture', 'Camera'], ['script', 'Script'], ['both', 'Both']], v => tell('show', v))
-const play = () => {
-  if (!$('script').value.trim()) { go('prompter'); $('script').focus(); return toast('Write a script first.') }
-  if (!mac.script.playing && mac.script.show === 'picture') tell('show', 'both')
-  tell('play')
 }
 
 // ---- what the Mac app says
@@ -589,20 +548,8 @@ const options = (list, devices, chosen, first = []) => {
 }
 let problem = ''
 window.appState = s => {
-  const first = !mac
   mac = s
-  const { tablet, script } = s
-  for (const id of ['tablet', 'quickTablet']) $(id).setAttribute('aria-checked', tablet.on)
-  $('displayWindow').setAttribute('aria-checked', tablet.window)
-  write('tabletStatus', tablet.status + (tablet.lag ? `, ${tablet.lag} ms delay` : ''))
-  $('mirrorH').setAttribute('aria-pressed', tablet.mirrorH); $('mirrorV').setAttribute('aria-pressed', tablet.mirrorV)
-  write('rotate', `Turn ${tablet.turns * 90}°`)
-  showShow(script.show); showRecordTo(s.recordTo)
-  if (document.activeElement !== $('speed')) $('speed').value = script.speed
-  if (document.activeElement !== $('size')) $('size').value = script.size
-  write('speedText', Math.round(script.speed) + ' words a minute'); write('sizeText', script.size + ' %')
-  $('playIcon').setAttribute('href', script.playing ? '#i-pause' : '#i-play'); $('play').setAttribute('aria-label', script.playing ? 'Pause the script' : 'Start the script')
-  write('quickPlayText', script.playing ? 'Pause the script' : 'Start the script')
+  showRecordTo(s.recordTo)
   for (const id of ['selfView', 'quickSelf']) $(id).setAttribute(id === 'selfView' ? 'aria-pressed' : 'aria-checked', s.selfView)
   $('login').setAttribute('aria-checked', s.login)
   $('updateRow').hidden = $('checkUpdates').hidden = s.updates == null; $('updates').setAttribute('aria-checked', !!s.updates)
@@ -612,8 +559,7 @@ window.appState = s => {
   write('cardName', s.picture.name ? '“' + s.picture.name + '”' : 'the capture card')
   if (s.problem && s.problem !== problem) toast(s.problem, true)
   problem = s.problem; showKeys()
-  if (first) fetch(`http://127.0.0.1:${app.frames}/prompter?after=0`).then(r => r.json()).then(p => { $('script').value = p.text }).catch(() => {})
-  drawProgress(); show()
+  show()
 }
 
 // ---- keyboard
@@ -691,18 +637,15 @@ $('resetKeys').onclick = () => { prefs.keys = {}; keep('keys'); showKeys() }
 $('version').textContent = app?.version ? 'Version ' + app.version : 'In the browser'
 startIntro(); go(mode ? 'live' : 'home'); look(); level(0); showKeys()
 if (app) {
-  for (const id of ['mirrorH', 'mirrorV', 'rotate', 'open', 'quit', 'selfView', 'login', 'tablet', 'chooseFolder', 'updates', 'checkUpdates']) $(id).onclick = () => tell(id)
-  $('quickTablet').onclick = () => tell('tablet'); $('quickSelf').onclick = () => tell('selfView')
-  $('displayWindow').onclick = () => tell('prompterWindow')
-  $('play').onclick = $('quickPlay').onclick = play
-  $('speed').oninput = () => tell('speed', +$('speed').value); $('size').oninput = () => tell('size', +$('size').value)
+  for (const id of ['open', 'quit', 'selfView', 'login', 'chooseFolder', 'updates', 'checkUpdates']) $(id).onclick = () => tell(id)
+  $('quickSelf').onclick = () => tell('selfView')
   $('card').onchange = () => { tell('card', $('card').value); $('card').blur() }
   $('microphone').onchange = () => { tell('microphone', $('microphone').value); $('microphone').blur() }
   // The window has no title bar of its own: its top edge moves it
   const edge = e => !mode && e.clientY < 64 && !e.target.closest('button, input, select, textarea, #viewerBar, canvas[role=slider]') && !$('viewer').open && (page !== 'live' || zoom === 1)
   document.addEventListener('pointerdown', e => { if (edge(e)) tell('drag') })
   document.addEventListener('dblclick', e => { if (edge(e)) tell('zoom') })
-  tell('hello'); animate(); frames()
+  tell('hello'); frames()
 } else {
   setInterval(() => { const v = $('video'), c = $('homeFrame'); if (page === 'home' && !document.hidden && v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0) } }, 40)
   $('card').onchange = () => { if ($('card').value) { localStorage.source = $('card').value; start($('card').value).catch(e => hint('No picture: ' + e.message)) } }

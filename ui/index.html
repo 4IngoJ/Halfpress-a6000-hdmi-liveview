@@ -20,8 +20,6 @@
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></symbol>
   <symbol id="i-looks" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><circle cx="8.7" cy="14.5" r="5"/><circle cx="15.3" cy="14.5" r="5"/></symbol>
   <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M10 3h4"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -35,7 +33,6 @@
     <button data-go="home">Home</button>
     <button data-go="live">Live</button>
     <button data-go="library">Library</button>
-    <button data-go="prompter" class="appOnly">Prompter</button>
     <button data-go="settings">Settings</button>
   </nav>
   <button id="status" class="glass"><i></i><span id="statusText">Looking for the camera</span><span id="battery" hidden></span></button>
@@ -51,10 +48,6 @@
       <div class="buttons"><button id="homeLive" class="white" data-go="live">Open the live picture</button><button id="homeGuide">Connection guide</button></div>
     </section>
     <button id="homeView" data-go="live" aria-label="Open the live picture"><canvas id="homeFrame" hidden></canvas><img id="homeRig" src="/ui/rig.webp" alt=""></button>
-    <section class="appOnly">
-      <header><h2>Script</h2><button data-go="prompter">Open the prompter</button></header>
-      <p id="homeScript"></p><small id="homeTime"></small>
-    </section>
     <section id="homeLibrary">
       <header><h2>Latest photos</h2><button data-go="library">Open the library</button></header>
       <div id="homeShots" class="day"></div>
@@ -161,9 +154,7 @@
   </section>
 
   <section id="quick" aria-label="Quick actions">
-    <button id="quickTablet" role="switch"><span>Teleprompter tablet</span><i></i></button>
     <button id="quickSelf" role="switch"><span>Floating self-view</span><i></i></button>
-    <button id="quickPlay"><span id="quickPlayText">Start the script</span><kbd id="quickKey"></kbd></button>
     <div><button id="open" class="white">Open Halfpress</button><button id="quit">Quit</button></div>
   </section>
 </main>
@@ -249,32 +240,6 @@
     <button id="compare" title="Hold to see the original">Compare</button>
     <span id="pixels" class="soft"></span><div class="segment" id="sizeKind" role="group" aria-label="Size in pixels"></div>
     <button id="savePicture" class="white" title="Save as a new file (⌘S)">Save picture</button>
-  </footer>
-</main>
-
-<main id="prompter" data-page="prompter" aria-label="Prompter" hidden>
-  <textarea id="script" aria-label="Script" placeholder="Write or paste what you want to say." spellcheck="true"></textarea>
-  <aside>
-    <section>
-      <div class="segment wide" id="show"></div>
-      <label class="slide"><span>Speed</span><output id="speedText"></output><input id="speed" type="range" min="60" max="260" step="5"></label>
-      <label class="slide"><span>Text size</span><output id="sizeText"></output><input id="size" type="range" min="3" max="14" step="0.5"></label>
-    </section>
-    <section>
-      <button id="tablet" role="switch"><span><b>Tablet</b><small id="tabletStatus" role="status"></small></span><i></i></button>
-      <button id="displayWindow" role="switch"><span><b>Window</b><small>For a second screen</small></span><i></i></button>
-    </section>
-    <section>
-      <div class="trio">
-        <button id="mirrorH">Flip left-right</button><button id="mirrorV">Flip up-down</button><button id="rotate">Turn 0°</button>
-      </div>
-      <small class="soft">A teleprompter glass needs the picture flipped left-right.</small>
-    </section>
-  </aside>
-  <footer id="transport">
-    <button id="play" class="white round" aria-label="Start the script"><svg><use id="playIcon" href="#i-play"/></svg></button>
-    <canvas id="progress" role="slider" tabindex="0" aria-label="Position in the script" aria-valuemin="0" aria-valuemax="100"></canvas>
-    <time id="remaining"></time>
   </footer>
 </main>
 

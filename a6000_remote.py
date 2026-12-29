@@ -26,7 +26,7 @@ JS = 'text/javascript; charset=utf-8'
 UI = {'index.html': 'text/html; charset=utf-8', 'style.css': 'text/css; charset=utf-8', 'app.js': JS, 'dial.js': JS,
       'compose.js': JS, 'editor.js': JS, 'setup.js': JS, 'intro.js': JS, 'keys.js': JS, 'ready.js': JS, 'Lexend.ttf': 'font/ttf', 'mark.svg': 'image/svg+xml',
       'logo.svg': 'image/svg+xml',
-      **{name + '.webp': 'image/webp' for name in ('rig', 'live', 'photos', 'script', 'camera', 'ports', 'mode')}}
+      **{name + '.webp': 'image/webp' for name in ('rig', 'live', 'photos', 'camera', 'ports', 'mode')}}
 MEDIA = {'.jpg': 'image/jpeg', '.arw': 'image/x-sony-arw', '.mov': 'video/quicktime', '.mp4': 'video/mp4'}
 HINT = 'Set MENU > Setup > USB Connection to "PC Remote" and reconnect the USB cable.'
 

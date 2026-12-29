@@ -1,4 +1,3 @@
-- Home tells you how to get a clearly sharper live picture: turn the mode dial on the camera to Movie. This also helps in Zoom and Teams.
-- If you stay in a photo mode with black bars left and right, Home offers to switch the camera to 16:9.
-- On Movie, one click on AF focuses on you and locks the focus. A second click goes back to AF-C, which follows you.
-- The dial closes when you click anywhere outside the control bar.
+- Halfpress now focuses on the camera. The prompter and its tablet display are gone for now. If you use them, stay on 2.9.
+- Home shows your latest photos across the full width.
+- The menu bar window is smaller. The dial opens over the buttons, so the window keeps its size.

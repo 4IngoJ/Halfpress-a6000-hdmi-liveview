@@ -28,11 +28,8 @@ So I changed the camera to start with the live picture, and then built Halfpress
 - **Start live.** Halfpress changes two bytes in the camera's firmware, once. The HDMI cable can stay in.
 - **Fix the picture while you talk.** Shutter, aperture, ISO, white balance and focus are on your Mac. Save them as looks for day and evening.
 - **Take photos straight to the Mac**, RAW included, and finish them with LUTs, frames and text.
-- **Read your notes and look into the lens**, with a prompter on a second screen or an Android tablet.
 
-| Photo editor | Prompter |
-| --- | --- |
-| ![The photo editor with a portrait in a white frame](docs/editor.jpg) | ![The prompter with a script and its speed](docs/prompter.jpg) |
+![The photo editor with a portrait in a white frame](docs/editor.jpg)
 
 ## Get started
 
@@ -57,7 +54,7 @@ You need a Sony A6000, an HDMI capture card, a micro HDMI and a micro USB cable,
 
 | | |
 | --- | --- |
-| [The Mac app](docs/mac-app.md) | All pages and settings, the tablet as a teleprompter, updates |
+| [The Mac app](docs/mac-app.md) | All pages and settings, updates |
 | [In the terminal](docs/terminal.md) | Backup, patch, restore and remote control without the app |
 | [How it works](docs/how-it-works.md) | The two bytes, their addresses and how it was tested |
 | [Build and contribute](CONTRIBUTING.md) | Build the app, run the tests, report a problem |

@@ -19,7 +19,7 @@ const ACTIONS = {               // name, original key, what it does, the button 
   mirror: ['Mirror this view', 'X', () => toggle('mirror'), '[data-tool=mirror]'],
   selfView: ['Floating self-view', 'V', () => app && tell('selfView'), '#selfView'],
 }
-const HOTKEYS = { photo: 'Take photo', record: 'Record', script: 'Start or pause the script', selfView: 'Floating self-view', look: 'Next look' }      // the Mac app keeps these
+const HOTKEYS = { photo: 'Take photo', record: 'Record', selfView: 'Floating self-view', look: 'Next look' }      // the Mac app keeps these
 const keyFor = (id, own = prefs.keys) => own[id] || ACTIONS[id][1]
 const keyOf = e => /^[a-z0-9]$/i.test(e.key) ? e.key.toUpperCase() : e.code.replace(/^(Key|Digit)/, '')
 /** The keys after `id` got `key`. Whatever had it before takes the old one, so no key does two things. */
@@ -34,7 +34,6 @@ let asking = null               // the button that waits for a key
 function showKeys() {
   for (const id in ACTIONS) { const b = document.querySelector(ACTIONS[id][3]); b.dataset.title ??= b.title; b.title = `${b.dataset.title} (${keyFor(id)})` }
   const global = mac?.hotkeys || {}, shown = JSON.stringify([prefs.keys, global])
-  $('quickKey').textContent = '⌃⌥' + (global.script || '')
   if ($('keys').dataset.shown === shown) return
   $('keys').dataset.shown = shown
   const row = (list, id, name, key) => {
