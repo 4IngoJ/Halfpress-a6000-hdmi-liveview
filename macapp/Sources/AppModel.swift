@@ -12,6 +12,7 @@ final class AppModel {
     private(set) var problem: String?
     private(set) var camera = CameraState()
     let tablet: Tablet
+    let updater = Updater()
 
     private var prompter = AppModel.savedPrompter()
     private var recordTo = UserDefaults.standard.string(forKey: "recordTo") ?? "mac"
@@ -23,6 +24,7 @@ final class AppModel {
     private var microphones: [Device] = []
     private var login = SMAppService.mainApp.status == .enabled
     private var selfViewOpen = false
+    private var updates: Bool?      // looks for new versions by itself, nil if this app cannot
 
     @ObservationIgnored let helper: Helper
     @ObservationIgnored let server: FrameServer
@@ -52,7 +54,7 @@ final class AppModel {
                           position: prompter.position, since: prompter.since.timeIntervalSince1970 * 1000, pace: prompter.pace),
             recording: recording.map { $0.timeIntervalSince1970 * 1000 }, recordTo: recordTo, problem: notice,
             picture: picture, cards: cards, microphones: microphones, microphone: chosenMicrophone ?? "",
-            selfView: selfViewOpen, login: login)
+            selfView: selfViewOpen, login: login, updates: updates)
         guard let data = try? JSONEncoder().encode(state) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
     }
@@ -70,9 +72,11 @@ final class AppModel {
         server = FrameServer(port: framePort, pageOrigin: "http://127.0.0.1:\(port)")
         tablet = Tablet(server: server)
         server.show(prompter)
+        updater.isBusy = { [unowned self] in isRecording || isChangingCamera }
     }
 
     func start() {
+        updater.start()
         hotkeys = Hotkeys([
             (kVK_ANSI_C, { [unowned self] in Task { await self.send("shutter") } }),
             (kVK_ANSI_R, { [unowned self] in record() }),
@@ -102,6 +106,7 @@ final class AppModel {
         tablet.refreshLag()
         picture = server.capture.picture
         cards = Device.cards
+        if updater.isAvailable { updates = updater.isAutomatic }       // also set in Sparkle's own window
         microphones = Device.microphones
         recording = recorder.since
         if !recorder.problem.isEmpty { notice = recorder.problem }
@@ -152,6 +157,10 @@ final class AppModel {
             server.capture.restart()
         case "selfView": selfView.toggle()
         case "login": toggleLogin()
+        case "checkUpdates": updater.check()
+        case "updates":
+            updater.isAutomatic.toggle()
+            if updater.isAvailable { updates = updater.isAutomatic }
         case "trash": trash(text)
         case "chooseFolder": chooseFolder(for: window)
         case "drag": if let event = NSApp.currentEvent { window?.performDrag(with: event) }

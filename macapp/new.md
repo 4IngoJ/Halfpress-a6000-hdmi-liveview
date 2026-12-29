@@ -1,0 +1,1 @@
+- Halfpress looks for a new version once a day and installs it when you say so. Settings can turn this off.

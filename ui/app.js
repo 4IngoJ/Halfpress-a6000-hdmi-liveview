@@ -546,6 +546,7 @@ window.appState = s => {
   $('quickPlayText').textContent = script.playing ? 'Pause the script' : 'Start the script'
   for (const id of ['selfView', 'quickSelf']) $(id).setAttribute(id === 'selfView' ? 'aria-pressed' : 'aria-checked', s.selfView)
   $('login').setAttribute('aria-checked', s.login)
+  $('updateRow').hidden = s.updates == null; $('updates').setAttribute('aria-checked', !!s.updates)
   options($('card'), s.cards, s.picture.id, s.picture.id ? [] : [['', s.cards.length ? 'Choose' : 'None found']])
   options($('microphone'), s.microphones, s.microphone, [['', 'No sound']])
   $('cardInfo').textContent = s.picture.width ? `${s.picture.width} × ${s.picture.height}, ${s.picture.fps} fps` : ''
@@ -631,7 +632,7 @@ $('fixCamera').onclick = $('guideFix').onclick = () => openSetup('patch', 'prepa
 $('unfixCamera').onclick = () => openSetup('restore', 'prepare')
 startIntro(); go('live'); look(); level(0)
 if (app) {
-  for (const id of ['mirrorH', 'mirrorV', 'rotate', 'open', 'quit', 'selfView', 'login', 'tablet', 'chooseFolder']) $(id).onclick = () => tell(id)
+  for (const id of ['mirrorH', 'mirrorV', 'rotate', 'open', 'quit', 'selfView', 'login', 'tablet', 'chooseFolder', 'updates', 'checkUpdates']) $(id).onclick = () => tell(id)
   $('quickTablet').onclick = () => tell('tablet'); $('quickSelf').onclick = () => tell('selfView')
   $('displayWindow').onclick = () => tell('prompterWindow')
   $('play').onclick = $('quickPlay').onclick = play

@@ -33,4 +33,5 @@ nonisolated struct PageState: Encodable, Sendable {
     let microphone: String
     let selfView: Bool
     let login: Bool
+    let updates: Bool?          // looks for new versions by itself, nil if this app cannot
 }

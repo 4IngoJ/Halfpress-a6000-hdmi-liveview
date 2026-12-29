@@ -144,7 +144,9 @@ Recordings go to the Mac with sound from a microphone, or to the memory card. Th
 
 Settings, looks, styles, edits and LUTs are kept in `~/Library/Application Support/Halfpress`. The app starts `a6000_remote.py` itself and stops it when you quit, so do not run the script at the same time.
 
-While no camera is found, the app shows which cable goes into which port and the camera setting to use. An introduction explains the setup and the functions on the first start; Settings show it again. **Feedback** in Settings fills in an issue on GitHub for you to check and send. The app sends nothing by itself.
+While no camera is found, the app shows which cable goes into which port and the camera setting to use. An introduction explains the setup and the functions on the first start; Settings show it again. **Feedback** in Settings fills in an issue on GitHub for you to check and send.
+
+The app looks for a new version once a day and installs it when you say so. For that it reads [appcast.xml](appcast.xml) from GitHub and sends nothing about you or your camera. Settings can turn this off. It only accepts updates signed with the same Apple certificate. An app you build yourself does not look for updates.
 
 The pictures of the camera in the introduction and the connection guide were made with AI from real photos. The markings on a real camera can look slightly different.
 
@@ -193,6 +195,7 @@ The code is under the [MIT License](LICENSE). You may use it, change it and shar
 
 ## Credits
 
+- [Sparkle](https://sparkle-project.org) installs the updates of the Mac app.
 - [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) by ma1co provides the USB access and the updater shell. It is included as a submodule.
 - [fwtool.py](https://github.com/ma1co/fwtool.py) by ma1co was used to unpack the firmware.
 - [libgphoto2](https://github.com/gphoto/libgphoto2) documents Sony's USB remote protocol, which `a6000_remote.py` uses.

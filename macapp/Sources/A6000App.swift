@@ -10,6 +10,13 @@ struct A6000App: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1360, height: 765)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                if delegate.model.updater.isAvailable {
+                    Button("Check for Updates…", action: delegate.model.updater.check)
+                }
+            }
+        }
 
         MenuBarExtra {
             MenuView(model: delegate.model)

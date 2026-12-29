@@ -4,9 +4,15 @@
 # SIGN="Apple Development" signs with your certificate, so macOS keeps the camera permission when you build again.
 # DMG=1 also packs a disk image to share. For that, sign with a "Developer ID Application" certificate.
 # NOTARY=<keychain profile> has Apple check the image, so it opens on other Macs without a warning.
+# FEED=<address> is where the packed app looks for updates. Set your own if you publish a fork.
+# To publish an update: raise the version in Info.plist, describe it in new.md, build with DMG=1 SIGN=... NOTARY=...,
+# create the release on GitHub with the image, and only then push appcast.xml. Apps out there offer it from that moment.
 set -eu
 cd "$(dirname "$0")"
 [ -z "${DMG:-}" ] || [ -n "${SIGN:-}" ] || { echo "Set SIGN: other Macs do not open an unsigned app."; exit 1; }
+repo=https://github.com/4IngoJ/a6000-hdmi-liveview
+feed=${FEED:-https://raw.githubusercontent.com/4IngoJ/a6000-hdmi-liveview/main/appcast.xml}
+version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
 [ -d ../vendor/Sony-PMCA-RE/pmca ] || { echo "Run first: git submodule update --init"; exit 1; }
 
 # libusb, built for the oldest macOS the app supports. Homebrew's copy only runs on the macOS it was built for.
@@ -21,6 +27,14 @@ if [ ! -f $dylib ]; then
     tar xjf deps/libusb-$usb.tar.bz2 -C deps
     (cd deps/libusb-$usb && export MACOSX_DEPLOYMENT_TARGET=15.0 ac_cv_func_pipe2=no && ./configure --disable-static >/dev/null && make -s -j4)
 fi
+# Sparkle installs updates
+sparkle=deps/Sparkle-2.11.1
+if [ ! -d $sparkle/Sparkle.framework ]; then
+    mkdir -p $sparkle
+    [ -f $sparkle.tar.xz ] || curl -fL -o $sparkle.tar.xz https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-2.11.1.tar.xz
+    echo "d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98  $sparkle.tar.xz" | shasum -a 256 -c -
+    tar xJf $sparkle.tar.xz -C $sparkle
+fi
 uv python install --quiet 3.13
 python=$(uv python find --managed-python 3.13)
 home=$("$python" -c 'import sys; print(sys.base_prefix)')
@@ -28,8 +42,14 @@ home=$("$python" -c 'import sys; print(sys.base_prefix)')
 app=build/Halfpress.app
 res=$app/Contents/Resources
 rm -rf build
-mkdir -p "$app/Contents/MacOS" "$res/python/bin" "$res/python/lib" "$res/vendor" "$res/docs" "$res/licenses" build/AppIcon.iconset
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$res/python/bin" "$res/python/lib" "$res/vendor" "$res/docs" "$res/licenses" build/AppIcon.iconset
 cp Info.plist "$app/Contents/"
+plutil -insert CFBundleVersion -string "$version" "$app/Contents/Info.plist"        # Sparkle compares this one
+[ -z "${DMG:-}" ] || plutil -insert SUFeedURL -string "$feed" "$app/Contents/Info.plist"
+framework=$app/Contents/Frameworks/Sparkle.framework
+cp -R $sparkle/Sparkle.framework "$app/Contents/Frameworks/"
+rm -rf "$framework"/XPCServices "$framework"/Versions/B/XPCServices "$framework"/*eaders "$framework"/Modules \
+    "$framework"/Versions/B/*eaders "$framework"/Versions/B/Modules     # for sandboxed apps, and for building
 cp ../a6000_remote.py ../a6000_hdmi.py tablet.html "$res/"
 cp ../docs/before.png ../docs/after.png "$res/docs/"
 cp -R ../ui icons/*Template.svg "$res/"
@@ -44,6 +64,7 @@ rm -rf "$res/lib/bin" "$res/lib/.lock"
 cp $dylib "$res/lib/libusb-1.0.dylib"
 cp ../LICENSE "$res/licenses/Halfpress.txt"
 cp ../vendor/Sony-PMCA-RE/LICENSE* "$res/licenses/Sony-PMCA-RE.txt"
+cp $sparkle/LICENSE "$res/licenses/Sparkle.txt"
 cp deps/libusb-$usb/COPYING "$res/licenses/libusb-$usb.txt"
 cp "$home/lib/python3.13/LICENSE.txt" "$res/licenses/Python.txt"      # those of the packages are in lib/*.dist-info
 find "$app" -name __pycache__ -exec rm -rf {} +
@@ -56,11 +77,15 @@ done
 iconutil -c icns build/AppIcon.iconset -o "$res/AppIcon.icns"
 
 swiftc -O -swift-version 6 -default-isolation MainActor -enable-upcoming-feature NonisolatedNonsendingByDefault \
-    -parse-as-library -target arm64-apple-macos15.0 Sources/*.swift -o "$app/Contents/MacOS/Halfpress"
+    -parse-as-library -target arm64-apple-macos15.0 Sources/*.swift \
+    -F $sparkle -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$app/Contents/MacOS/Halfpress"
 
 sign() { codesign --force --sign "${SIGN:--}" ${SIGN:+--options runtime} ${NOTARY:+--timestamp} "$@"; }
 find "$res" -type f \( -name '*.so' -o -name '*.dylib' \) -print0 | while IFS= read -r -d '' f; do sign "$f" 2>/dev/null; done
 sign "$res/python/bin/python3.13"
+sign "$framework/Versions/B/Autoupdate"
+sign "$framework/Versions/B/Updater.app"
+sign "$framework"
 sign --entitlements Halfpress.entitlements "$app"
 codesign --verify --deep --strict "$app"
 # Can this Python load everything that patching a camera needs?
@@ -70,7 +95,7 @@ assert libusb.get_backend(find_library=lambda _: sys.argv[1])' "$PWD/$res/lib/li
 echo "Built $(pwd)/$app"
 
 [ -n "${DMG:-}" ] || exit 0
-dmg=build/Halfpress-$(plutil -extract CFBundleShortVersionString raw Info.plist).dmg
+dmg=build/Halfpress-$version.dmg
 mkdir build/image
 cp -R "$app" build/image/
 ln -s /Applications build/image/Applications
@@ -80,4 +105,22 @@ if [ -n "${NOTARY:-}" ]; then
     xcrun notarytool submit "$dmg" --keychain-profile "$NOTARY" --wait
     xcrun stapler staple "$dmg"
 fi
-echo "Packed $(pwd)/$dmg"
+cat > ../appcast.xml <<END
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by macapp/build.sh. Halfpress reads it once a day to offer updates. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+    <channel>
+        <title>Halfpress</title>
+        <item>
+            <title>$version</title>
+            <pubDate>$(LC_ALL=C date -R)</pubDate>
+            <sparkle:version>$version</sparkle:version>
+            <sparkle:minimumSystemVersion>$(plutil -extract LSMinimumSystemVersion raw Info.plist)</sparkle:minimumSystemVersion>
+            <sparkle:fullReleaseNotesLink>$repo/releases</sparkle:fullReleaseNotesLink>
+            <description sparkle:format="markdown"><![CDATA[$(cat new.md)]]></description>
+            <enclosure url="$repo/releases/download/v$version/Halfpress-$version.dmg" length="$(stat -f %z "$dmg")" type="application/octet-stream"/>
+        </item>
+    </channel>
+</rss>
+END
+echo "Packed $(pwd)/$dmg and wrote appcast.xml"
