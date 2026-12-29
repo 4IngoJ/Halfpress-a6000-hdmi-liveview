@@ -101,12 +101,29 @@
         <li id="stepMenu"><i><svg><use href="#i-check"/></svg></i><span><b>Close the camera menu</b>Turn the mode dial off Movie if you want to take photos.</span></li>
       </ol>
       <button id="hideGuide" class="white">Show live picture</button>
+      <button id="guideFix" hidden>HDMI shows old photos?</button>
     </div>
     <figure>
       <img src="/guide/camera.png" alt="An A6000 from behind, flap open on its left side, USB cable in the upper port" onerror="this.remove()">
       <img src="/guide/ports.png" alt="The left side of the A6000: micro USB above micro HDMI" onerror="this.remove()">
       <img src="/guide/dial.png" alt="The mode dial on top of the camera" onerror="this.remove()">
     </figure>
+  </section>
+
+  <section id="setup" aria-labelledby="setupTitle" hidden>
+    <div>
+      <h1 id="setupTitle" aria-live="polite"></h1>
+      <p id="setupText" class="soft"></p>
+      <progress id="setupBar" aria-labelledby="setupTitle" hidden></progress>
+      <ol id="setupList"></ol>
+      <p id="setupNote"></p>
+      <pre id="setupLog" tabindex="0" aria-label="What the camera program reported" hidden></pre>
+      <div class="buttons"><button id="setupGo" class="white"></button><button id="setupOther"></button><button id="setupLater">Not now</button></div>
+    </div>
+    <div id="setupPictures" hidden>
+      <figure><img src="/docs/before.png" alt="HDMI picture with the message that there is no memory card to play"><figcaption>Before</figcaption></figure>
+      <figure><img src="/docs/after.png" alt="HDMI picture in shooting mode"><figcaption>After. The black area is the live picture.</figcaption></figure>
+    </div>
   </section>
 
   <section id="quick" aria-label="Quick actions">
@@ -232,6 +249,7 @@
     <h2>Camera</h2>
     <dl>
       <div><dt>Connection</dt><dd><span id="setCamera"></span><button id="showGuide">Connection guide</button></dd></div>
+      <div hidden><dt>HDMI shows old photos</dt><dd><button id="unfixCamera">Bring the original back</button><button id="fixCamera">Fix the camera</button></dd></div>
       <div><dt><label for="card">Capture card</label></dt><dd><small id="cardInfo" class="soft"></small><select id="card"></select></dd></div>
       <div><dt>Lights at home</dt><dd><small class="soft">Marks shutter speeds that do not flicker</small><span class="segment" id="mains"></span></dd></div>
       <div><dt>Save photos to</dt><dd><span id="folder"></span><button id="chooseFolder" class="appOnly">Change</button></dd></div>
@@ -254,6 +272,7 @@
 
 <script src="/ui/dial.js"></script>
 <script src="/ui/compose.js"></script>
+<script src="/ui/setup.js"></script>
 <script src="/ui/app.js"></script>
 <script src="/ui/editor.js"></script>
 </body>

@@ -10,6 +10,8 @@ With original firmware, the A6000 opens **playback** when it detects an HDMI dev
 
 Both pictures come from an emulator without an image sensor, so the live view is black there. The menu language is German.
 
+**On a Mac, the easiest way is [Halfpress](#mac-app).** The app guides you through the backup and the patch, then controls the camera. The steps under Setup do the same in the terminal.
+
 ## Read this first
 
 - **This can brick your camera.** If it no longer starts, `restore` may not be able to reach it, and the only way back may be soldering. You do this at your own risk.
@@ -83,7 +85,7 @@ This needs your backup and a camera that still starts and connects by USB.
 
 ## Remote control from the Mac
 
-`a6000_remote.py` shows the HDMI picture and controls the camera over USB, with both cables connected at the same time. It does not change the firmware.
+`a6000_remote.py` shows the HDMI picture and controls the camera over USB, with both cables connected at the same time. The script itself does not change the firmware.
 
 Tested on one real A6000 with a Mac with Apple silicon.
 
@@ -108,15 +110,19 @@ You can take photos (button or space bar), hold the focus, record movies, and ch
 
 ## Mac app
 
-Halfpress is the same remote control as an app, with a menu bar icon, a photo editor and a teleprompter. It needs macOS 15 or newer, the [setup](#setup-macos) above and Xcode. Build and start it:
+Halfpress is the same remote control as an app, with a menu bar icon, a photo editor and a teleprompter. It needs a Mac with Apple silicon and macOS 15 or newer. Python and libusb are inside, so there is nothing else to install.
 
-```bash
-macapp/build.sh && open macapp/build/Halfpress.app
-```
+1. Open `Halfpress-<version>.dmg` from the [releases](https://github.com/4IngoJ/a6000-hdmi-liveview/releases) and drag Halfpress into Applications.
+2. On the first start, the app asks whether HDMI shows old photos. **Fix my camera** begins the patch.
+3. Tick off the list: firmware 3.21, battery full, HDMI unplugged, USB Connection on Mass Storage.
+4. The app backs up the camera. macOS asks for your password, because it does not release the camera otherwise.
+5. Click **Change the camera** and leave the camera alone until the app says it is done. Then follow the last list, which ends with both cables plugged in.
+
+The [risks](#read-this-first) are the same as in the terminal, and the app runs the same `a6000_hdmi.py`. If your camera already has the patch, the app recognizes it and writes nothing. Backups are kept in `~/Library/Application Support/Halfpress/backup`. Under **Settings**, **Bring the original back** restores the camera from there.
 
 The menu bar icon is an outline without a camera, filled with one, and has a dot in the middle during a recording.
 
-Allow camera access when macOS asks; that is the capture card. macOS asks again after every build, unless you sign with your own certificate: `SIGN="Apple Development" macapp/build.sh`.
+Allow camera access when macOS asks; that is the capture card.
 
 - **Live** fills the window with the picture. Click shutter, aperture, ISO or exposure compensation and turn the dial by dragging, scrolling or with the arrow keys. Looks save all camera settings under a name. The icons on the right add a grid, crop guides, a histogram, focus peaking, zebra stripes, a mirrored view, a magnifier and a floating self-view.
 - **Library** shows photos and recordings. Open a photo and click **Edit** to add a LUT (built in or your own `.cube` files), a frame, a social media format and text. Save all of it as a style and use it on the next photo with one click. Under Frame, **Standard frame** makes the current type, width and colour the start of every new edit. **Save picture** writes a new JPEG and leaves the original alone.
@@ -138,6 +144,17 @@ While no camera is found, the app shows which cable goes into which port and the
 
 The picture travels over the USB cable only. The app's picture server listens on `127.0.0.1`, and `adb reverse` lets the tablet reach it.
 
+### Build it yourself
+
+You need Xcode and [uv](https://docs.astral.sh/uv/), which fetches the Python that goes into the app.
+
+```bash
+git submodule update --init
+macapp/build.sh && open macapp/build/Halfpress.app
+```
+
+macOS asks for camera access again after every build, unless you sign with your own certificate: `SIGN="Apple Development" macapp/build.sh`. The first lines of `build.sh` explain how to pack a disk image and have Apple check it.
+
 ## How it works
 
 The tool writes one 512-byte sector, in which two bytes differ. Before that it checks model, version and a checksum of the firmware, and compares the whole 100 MB partition with your backup. Afterwards it reads the partition back. If anything differs, it writes the original sector again.
@@ -148,6 +165,7 @@ Run the tests without a camera:
 
 ```bash
 python3 test_a6000_hdmi.py
+python3 test_setup.py
 python3 test_a6000_remote.py
 node test_compose.js
 ```
@@ -157,6 +175,7 @@ node test_compose.js
 - [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) by ma1co provides the USB access and the updater shell. It is included as a submodule.
 - [fwtool.py](https://github.com/ma1co/fwtool.py) by ma1co was used to unpack the firmware.
 - [libgphoto2](https://github.com/gphoto/libgphoto2) documents Sony's USB remote protocol, which `a6000_remote.py` uses.
+- [libusb](https://github.com/libusb/libusb) 1.0.29 (LGPL 2.1) is inside the Mac app as a separate, replaceable library, next to [Python](https://www.python.org) and the packages from `requirements.txt`. Their licenses are in the app under `Contents/Resources`.
 - [Lexend](https://github.com/googlefonts/lexend) is the typeface of the app, under the [SIL Open Font License](ui/Lexend-OFL.txt).
 - [a6k-emulator](https://github.com/Kagander/a6k-emulator) made it possible to test everything before touching a real camera.
 

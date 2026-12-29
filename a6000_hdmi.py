@@ -7,9 +7,11 @@
   restore   write the original bytes back
 """
 import argparse
+import fcntl
 import glob
 import hashlib
 import io
+import json
 import os
 import signal
 import socket
@@ -19,6 +21,7 @@ import time
 import warnings
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+BACKUPS = os.path.join(ROOT, 'backup')                          # --backups changes it
 sys.dont_write_bytecode = True
 warnings.filterwarnings('ignore', category=SyntaxWarning)         # old regex strings in Sony-PMCA-RE
 # A6K_PMCA points at a Sony-PMCA-RE checkout with the emulator's "socket" driver (see docs/how-it-works.md)
@@ -36,15 +39,52 @@ SECTOR = 0x22b720c // 512
 START, END = SECTOR * 512, SECTOR * 512 + 512
 TMP = '/tmp_updater/a6k_sector'                                 # RAM, the only writable place in updater mode
 MARK = 'A6K_END'
+HALT = 3                                                        # exit status: the camera may be damaged and must stay on
 
 # partition: size in MB from Sony's mount.conf (small and irreplaceable data first)
 PARTS = {2: 13, 4: 10, 1: 6, 6: 5, 7: 4, 23: 1, 18: 20, 3: 30, 5: 60, 15: 100, 16: None, 17: None, 11: 6}
+INCOMPLETE = '-incomplete'
+BACKUP_SIZE = 1070 * 1000 * 1000                                # about what "backup" reads, for the progress
 READ_ONLY = {b'TEST', b'PULL', b'BLDR', b'RMEM', b'BKRD', b'BKST', b'BKDA', b'EXIT'}
 
 
 def sha256(path):
     with open(path, 'rb') as f:
         return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
+# ---------------------------------------------------------------- for the Halfpress app: progress and results as lines of JSON
+
+app = False
+
+
+def say(text):
+    try:
+        print(text, flush=True)
+    except OSError:         # a full disk or a closed window must not stop the work on the camera
+        pass
+
+
+def tell(**facts):
+    if app:
+        say('@' + json.dumps(facts))
+
+
+class Meter:
+    """Reports how much was written to a file."""
+    def __init__(self, f, step, total, before=0):
+        self.f, self.step, self.total, self.done, self.last = f, step, total, before, 0
+        tell(step=step, done=before, total=total)
+
+    def write(self, data):
+        self.done += len(data)
+        if time.monotonic() > self.last + 0.25:
+            self.last = time.monotonic()
+            tell(step=self.step, done=self.done, total=self.total)
+        return self.f.write(data)
+
+    def __getattr__(self, name):
+        return getattr(self.f, name)
 
 
 # ---------------------------------------------------------------- backup
@@ -74,15 +114,40 @@ def save(out, name, fill, expected=None):
     print('  OK %-12s %7.1f MB  %4.0f s' % (name, size / MB, time.time() - start), flush=True)
 
 
+def state_of(image):
+    """Which firmware is in this image of nflasha15? Needs no backup."""
+    if hashlib.sha256(image[:FW_SIZE]).hexdigest() == FW_SHA256:
+        return 'original'
+    undone = bytearray(image[:FW_SIZE])
+    for offset, (old, new) in PATCH.items():
+        if undone[offset] != new:
+            return 'unknown'
+        undone[offset] = old
+    return 'patched' if hashlib.sha256(undone).hexdigest() == FW_SHA256 else 'unknown'
+
+
 def backup(backend, props):
     read_only(backend)
-    out = os.path.join(ROOT, 'backup', time.strftime('a6000-%Y%m%d-%H%M%S'))
+    print('Reading the firmware ...', flush=True)
+    f = io.BytesIO()
+    backend.readFile(DEV, Meter(f, 'look', SIZE))
+    state = state_of(f.getvalue())
+    print('State: ' + state, flush=True)
+    if state != 'original':         # such a backup could not bring the original back
+        tell(result=state)
+        print('STOPPED: %s No backup made.' % ('this camera already has the patch.' if state == 'patched' else
+              'this camera does not have an unmodified firmware %s.' % FIRMWARE))
+        return False
+    final = os.path.join(BACKUPS, time.strftime('a6000-%Y%m%d-%H%M%S'))
+    out = final + INCOMPLETE        # until everything is there
     os.makedirs(out, mode=0o700)
-    failed = []
+    failed, read = [], 0
 
     def step(name, fill, expected=None):
+        nonlocal read
         try:
-            save(out, name, fill, expected)
+            save(out, name, lambda f: fill(Meter(f, 'backup', BACKUP_SIZE, read)), expected)
+            read += os.path.getsize(os.path.join(out, name))
         except Exception as e:
             failed.append(name)
             print('  FAILED %s: %s' % (name, e), flush=True)
@@ -113,12 +178,15 @@ def backup(backend, props):
     finally:
         if 'SUDO_UID' in os.environ:
             for p in [os.path.dirname(out), out] + glob.glob(os.path.join(out, '*')):
-                os.chown(p, int(os.environ['SUDO_UID']), int(os.environ['SUDO_GID']))
+                os.chown(p, int(os.environ['SUDO_UID']), int(os.environ['SUDO_GID']), follow_symlinks=False)
     if failed:
         print('Not readable: %s' % ', '.join(failed))
-    if 'nflasha15' in failed:
+    if 'nflasha15' in failed or app and any(name.startswith(('nflash', 'Backup')) for name in failed):
+        print('Incomplete: %s' % out)
         return False
     load(out)
+    os.rename(out, final)
+    print('Saved in %s' % final)
     print('The backup is good enough to patch and restore. Keep a copy, do not share it (serial number, settings).')
     return True
 
@@ -134,13 +202,19 @@ def patched(orig):
     return bytes(new)
 
 
-def load(path=None):
+def backups(props=None):
+    """All backups, or those of the camera with these properties; the newest first."""
+    found = []
+    for path in sorted(glob.glob(os.path.join(BACKUPS, '*')), reverse=True):
+        if not path.endswith(INCOMPLETE) and os.path.exists(path + '/nflasha15') and os.path.exists(path + '/info.txt'):
+            with open(path + '/info.txt') as f:
+                if not props or 'Serial number: %s\n' % props.get('Serial number') in f.readlines():
+                    found.append(path)
+    return found
+
+
+def load(path):
     """-> (original, patched) image, only for an undamaged backup of an unpatched 3.21."""
-    if not path:
-        found = [p for p in glob.glob(os.path.join(ROOT, 'backup', '*')) if os.path.exists(p + '/nflasha15')]
-        if len(found) != 1:
-            raise ValueError('Found %d backups in ./backup. Run "backup" first or choose one with --backup DIR.' % len(found))
-        path = found[0]
     with open(os.path.join(path, 'nflasha15'), 'rb') as f:
         orig = f.read()
     with open(os.path.join(path, 'SHA256SUMS')) as f:
@@ -184,10 +258,10 @@ def shell(backend, command):
         raise IOError('command failed: ' + out.decode('latin1'))
 
 
-def read_all(backend):
+def read_all(backend, step='read'):
     shell(backend, 'sync && echo 3 > /proc/sys/vm/drop_caches')     # read from flash, not from the cache
     f, size = io.BytesIO(), []
-    backend.readFile(DEV, f, size.append)
+    backend.readFile(DEV, Meter(f, step, SIZE), size.append)
     if size != [SIZE] or len(f.getvalue()) != SIZE:
         raise IOError('incomplete read: %d bytes' % len(f.getvalue()))
     return f.getvalue()
@@ -203,33 +277,40 @@ def write_sector(backend, image):
 
 
 def work(backend, mode, orig, new):
-    print('Reading the camera (100 MB) ...', flush=True)
+    say('Reading the camera (100 MB) ...')
     now = read_all(backend)
     state = 'original' if now == orig else 'patched' if now == new else 'unknown'
-    print('State: ' + state, flush=True)
+    say('State: ' + state)
     if mode == 'check':
         return state != 'unknown'
     if state == 'unknown' and (mode != 'restore' or now[:START] != orig[:START] or now[END:] != orig[END:]):
         # Only exception: "restore" may repair our own sector if everything else is intact
-        print('STOPPED: the camera does not match the backup. Nothing written.')
+        tell(result='unknown')
+        say('STOPPED: the camera does not match the backup. Nothing written.')
         return False
     want = new if mode == 'patch' else orig
     if now == want:
-        print('Nothing to do.')
+        say('Nothing to do.')
         return True
-    signal.signal(signal.SIGINT, signal.SIG_IGN)        # Ctrl-C must not stop between writing and verifying
+    for stop in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):     # nothing may stop it between writing and verifying
+        signal.signal(stop, signal.SIG_IGN)
     for label, image in ((mode, want), ('undo', orig)):
-        print('Writing 1 sector (%s). DO NOT TURN OFF THE CAMERA ...' % label, flush=True)
+        say('Writing 1 sector (%s). DO NOT TURN OFF THE CAMERA ...' % label)
+        tell(step='write', done=0, total=0)
         try:
             write_sector(backend, image)
-            if read_all(backend) == image:
-                print('VERIFIED: all 100 MB match (%s).' % label, flush=True)
+            if read_all(backend, 'verify') == image:
+                say('VERIFIED: all 100 MB match (%s).' % label)
+                if image is not want:
+                    tell(result='undone')
                 return image is want
-            print('Read-back differs.', flush=True)
+            say('Read-back differs.')
         except Exception as e:
-            print('Error: %s' % e, flush=True)
-    raise SystemExit('WARNING: the sector could not be verified. Do NOT turn off the camera, do NOT unplug USB.\n'
-                     'Save this output and ask for help first.')
+            say('Error: %s' % e)
+    tell(result='halt')
+    say('WARNING: the sector could not be verified. Do NOT turn off the camera, do NOT unplug USB.\n'
+        'Save this output and ask for help first.')
+    raise SystemExit(HALT)
 
 
 # ---------------------------------------------------------------- main
@@ -243,7 +324,7 @@ def connect(action):
             import usb.backend.libusb1 as libusb
         except ImportError:
             sys.exit('pyusb is missing, see "Setup" in README.md')
-        paths = [None, '/opt/homebrew/lib/libusb-1.0.dylib', '/usr/local/lib/libusb-1.0.dylib']
+        paths = [os.path.join(ROOT, 'lib', 'libusb-1.0.dylib'), None, '/opt/homebrew/lib/libusb-1.0.dylib', '/usr/local/lib/libusb-1.0.dylib']
         if not any(libusb.get_backend(find_library=p and (lambda _, p=p: p)) for p in paths):
             sys.exit('libusb is missing, see "Setup" in README.md')
     try:
@@ -260,16 +341,17 @@ def connect(action):
         try:
             props = {name: value for _, name, value in PropertyInterface(backend).getProps()}
             if props.get('Model') != MODEL or props.get('Firmware version') != FIRMWARE:
+                tell(result='model')
                 print('STOPPED: this is %s with firmware %s, only %s with %s is supported. Nothing written.' % (
                     props.get('Model'), props.get('Firmware version'), MODEL, FIRMWARE))
             else:
                 result.append(action(backend, props))
         except Exception as e:      # work() handles every error after the first write itself
-            print('Error, nothing written: %s' % e, flush=True)
+            say('Error, nothing written: %s' % e)
         try:
             backend.stop()          # not reached after SystemExit: the camera stays in updater mode
         except Exception as e:
-            print('The camera no longer responds (%s). Switch it off; if it does not react, remove the battery.' % e)
+            say('The camera no longer responds (%s). Switch it off; if it does not react, remove the battery.' % e)
     try:
         pmca_usb.updaterShellCommand(driverName='socket' if EMULATOR else 'libusb', complete=complete)
     except Exception:
@@ -281,25 +363,44 @@ def connect(action):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('mode', choices=('backup', 'check', 'patch', 'restore'))
-    parser.add_argument('--backup', metavar='DIR', help='backup folder, if there is more than one')
+    parser.add_argument('--backup', metavar='DIR', help='use this backup instead of the newest one of your camera')
+    parser.add_argument('--backups', metavar='DIR', help='where the backups are kept (default: ./backup)')
+    parser.add_argument('--app', action='store_true', help=argparse.SUPPRESS)       # Halfpress asks the questions itself
     args = parser.parse_args()
+    global app, BACKUPS
+    app, BACKUPS = args.app, args.backups or BACKUPS
+    lock = os.open(BACKUPS if os.path.isdir(BACKUPS) else __file__, os.O_RDONLY)    # two at once would disturb each other
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit('This tool is already running.')
+    tell(mode=args.mode)
     if args.mode == 'backup':
         action = backup
     else:
-        try:
-            orig, new = load(args.backup)
-        except (OSError, ValueError) as e:
-            sys.exit(str(e))
-        if args.mode != 'check':
+        if not args.backup and not backups():
+            tell(result='nobackup')
+            sys.exit('There is no backup yet. Run "backup" first.')
+        if args.mode != 'check' and not app:
             print('This changes the firmware of your camera. If it goes wrong, the camera may not start again.\n'
                   'Battery full? USB cable firmly connected? HDMI unplugged?')
             if input('Type "%s" to continue: ' % args.mode).strip() != args.mode:
                 sys.exit('Cancelled, nothing written.')
 
-        def action(backend, _props):
-            return work(backend, args.mode, orig, new)
+        def action(backend, props):
+            for path in [args.backup] if args.backup else backups(props):
+                try:
+                    images = load(path)
+                except (OSError, ValueError) as e:
+                    say('Backup not usable: %s: %s' % (path, e))
+                else:
+                    return work(backend, args.mode, *images)
+            tell(result='nobackup')
+            raise ValueError('there is no usable backup of this camera. Run "backup" first.')
     ok = connect(action)
-    print('\nRESULT: ' + ('OK' if ok else 'NOT SUCCESSFUL'))
+    if ok:
+        tell(result='ok')
+    say('\nRESULT: ' + ('OK' if ok else 'NOT SUCCESSFUL'))
     sys.exit(not ok)
 
 

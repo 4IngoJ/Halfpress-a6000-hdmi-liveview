@@ -39,6 +39,7 @@ final class AppModel {
     private var displayURL: URL { URL(string: "http://127.0.0.1:\(server.port)/tablet")! }
 
     var hasUnsavedPhoto: Bool { camera.message?.hasPrefix("PHOTO NOT SAVED") == true }
+    var isChangingCamera: Bool { camera.setup?.busy == true }
     var isRecording: Bool { recording != nil || camera.recording == true }
     var pageURL: URL { helper.url }
 
@@ -106,7 +107,7 @@ final class AppModel {
         if !recorder.problem.isEmpty { notice = recorder.problem }
         if prompter.playing && prompter.now >= 1 { change { $0.settle() } }
         // A sleeping display in the middle of a recording or a talk helps nobody
-        let busy = isRecording || tablet.on || tablet.window || selfViewOpen
+        let busy = isRecording || isChangingCamera || tablet.on || tablet.window || selfViewOpen
         if busy, awake == nil {
             awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "The camera is in use")
         } else if !busy, let awake {

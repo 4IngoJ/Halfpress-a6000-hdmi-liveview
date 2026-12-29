@@ -10,7 +10,7 @@ const NAMES = { [SHUTTER]: 'Shutter', [APERTURE]: 'Aperture', [ISO]: 'ISO', [EV]
 let state = {}, mac = null, busy = false
 
 // ---- everything that is set here is kept by the camera program, and every window of the app shows the same
-const prefs = { timer: 0, mains: 50, looks: [], view: {}, count: 30, every: 10, styles: [], frame: false, edits: {}, size: 'social' }
+const prefs = { timer: 0, mains: 50, looks: [], view: {}, count: 30, every: 10, styles: [], frame: false, edits: {}, size: 'social', setup: '' }
 const unsaved = new Set()
 let luts = [], known = 0, saving
 function keep(key) {
@@ -30,6 +30,7 @@ async function recall() {
   if (document.activeElement !== $('every')) $('every').value = prefs.every
   showMains(prefs.mains); look()
   if (changed) tiles()
+  if (!prefs.setup && state.setup && !wizard.open && !mode) openSetup('patch', 'ask')       // the first start
 }
 
 function segment(id, options, pick) {
@@ -65,7 +66,7 @@ async function refresh() {
       missed = 0
       if (!busy) { state = s; show() }
       if (s.stored !== known) { known = s.stored; await recall() }
-    } catch { if (++missed > 3) state = { gone: true, message: app ? 'The camera program stopped. Quit the app and open it again.' : 'a6000_remote.py is not running.' }; show() }
+    } catch { if (++missed > 3) state = { gone: true, setup: state.setup?.busy && state.setup, message: app ? 'The camera program stopped. Quit the app and open it again.' : 'a6000_remote.py is not running.' }; show() }
     await sleep(document.hidden ? 1500 : 200)
   }
 }
@@ -270,7 +271,7 @@ function show() {
   document.body.classList.toggle('offline', !on)
   if (message !== lastMessage && message && !/^(Looking for|No camera found|Connection lost|The camera is in the wrong)/.test(message)) toast(message, true)
   lastMessage = message
-  showDial(); showSettings(); showLooks(); showGuide(message)
+  showDial(); showSettings(); showLooks(); showGuide(message); showSetup()
 
   $('brackets').className = [2, 6].includes(state.focus) ? 'locked' : [3, 7].includes(state.focus) ? 'failed' : ''
   $('focus').className = $('brackets').className; $('focus').disabled = !on
@@ -564,7 +565,7 @@ const KEYS = { KeyR: press('record'), KeyD: clean, KeyG: () => toggle('grid'), K
   ArrowUp: () => selected && turn(selected, 1), ArrowRight: () => selected && turn(selected, 1), ArrowDown: () => selected && turn(selected, -1), ArrowLeft: () => selected && turn(selected, -1),
   Escape: () => { if (selected) pick(selected); document.body.classList.remove('clean'); zoom = 1; pan = [50, 50]; look() } }
 document.onkeydown = e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || page !== 'live' || /^(SELECT|TEXTAREA|INPUT)$/.test(e.target.tagName) || $('viewer').open) return
+  if (e.metaKey || e.ctrlKey || e.altKey || page !== 'live' || wizard.open || /^(SELECT|TEXTAREA|INPUT)$/.test(e.target.tagName) || $('viewer').open) return
   if (e.key === '+' || e.key === '-') return magnify(e.key === '+' ? 1 : -1)
   if (e.code === 'KeyA') { e.preventDefault(); return e.repeat || focus(true) }
   if (e.code === 'Space') { if (e.repeat || e.target.tagName === 'BUTTON') return; e.preventDefault(); return $('shutter').click() }
@@ -626,6 +627,8 @@ async function start(id) {
 // ---- start
 document.body.classList.add(app ? 'app' : 'browser')
 if (mode) document.body.classList.add(mode)
+$('fixCamera').onclick = $('guideFix').onclick = () => openSetup('patch', 'prepare')
+$('unfixCamera').onclick = () => openSetup('restore', 'prepare')
 go('live'); look(); level(0)
 if (app) {
   for (const id of ['mirrorH', 'mirrorV', 'rotate', 'open', 'quit', 'selfView', 'login', 'tablet', 'chooseFolder']) $(id).onclick = () => tell(id)

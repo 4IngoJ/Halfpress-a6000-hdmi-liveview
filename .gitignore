@@ -10,5 +10,6 @@ nflasha*
 __pycache__/
 .DS_Store
 macapp/build/
+macapp/deps/
 # camera pictures for the connection guide (not ours to publish)
 guide/

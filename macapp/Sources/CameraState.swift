@@ -4,4 +4,10 @@ nonisolated struct CameraState: Decodable, Sendable {
     var recording: Bool?
     var message: String?
     var folder: String?
+    var setup: Setup?
+
+    /// The one-time change of the camera's firmware
+    struct Setup: Decodable, Sendable {
+        var busy = false
+    }
 }

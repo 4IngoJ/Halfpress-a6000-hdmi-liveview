@@ -4,10 +4,12 @@
 The camera must be set to MENU > Setup > USB Connection > PC Remote. Nothing on the camera is patched.
 """
 import argparse
+import fcntl
 import http.server
 import json
 import os
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -18,10 +20,10 @@ import time
 import urllib.parse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-SONY, PC_REMOTE = 0x054c, 0x094e                    # USB ids: Sony, A6000 in "PC Remote" mode
+SONY, PC_REMOTE, STORAGE = 0x054c, 0x094e, 0x07c4   # USB ids: Sony, A6000 in "PC Remote" and in "Mass Storage" mode
 JS = 'text/javascript; charset=utf-8'
 UI = {'index.html': 'text/html; charset=utf-8', 'style.css': 'text/css; charset=utf-8', 'app.js': JS, 'dial.js': JS,
-      'compose.js': JS, 'editor.js': JS, 'Lexend.ttf': 'font/ttf', 'mark.svg': 'image/svg+xml'}
+      'compose.js': JS, 'editor.js': JS, 'setup.js': JS, 'Lexend.ttf': 'font/ttf', 'mark.svg': 'image/svg+xml'}
 MEDIA = {'.jpg': 'image/jpeg', '.arw': 'image/x-sony-arw', '.mov': 'video/quicktime', '.mp4': 'video/mp4'}
 HINT = 'Set MENU > Setup > USB Connection to "PC Remote" and reconnect the USB cable.'
 
@@ -355,6 +357,105 @@ def find():
                    else 'No camera found. Is it switched on and connected by USB? ' + HINT)
 
 
+# ---------------------------------------------------------------- setup: change the camera's firmware with a6000_hdmi.py
+
+class Setup:
+    """Runs a6000_hdmi.py as administrator, because macOS does not release the camera otherwise, and follows its output."""
+    MODES = ('backup', 'patch', 'restore')
+    PROMPT = 'Halfpress needs your password to talk to the camera in updater mode.'
+    ASK = ['on run argv', 'do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges', 'end run']
+
+    def __init__(self, support):
+        self.backups, self.log = os.path.join(support, 'backup'), os.path.join(support, 'setup.log')
+        self.process, self.mode, self.storage, self.error = None, None, False, ''
+        self.lock = threading.RLock()
+        # Did it end badly while this program was not running? Then the warning still counts.
+        if not self.busy() and os.path.exists(self.log) and time.time() - os.path.getmtime(self.log) < 3600:
+            self.mode = 'patch'
+            if self.state()['result'] != 'halt':
+                self.mode = None
+
+    def busy(self):
+        with self.lock:
+            if self.process and self.process.poll() is None:
+                return True
+            if not os.path.isdir(self.backups):
+                return False
+            folder = os.open(self.backups, os.O_RDONLY)     # the tool holds this lock: it goes on when this program ends
+            try:
+                fcntl.flock(folder, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                return False
+            except OSError:
+                self.mode = self.mode or 'patch'                         # the log says which it really is
+                return True
+            finally:
+                os.close(folder)
+
+    def look(self):
+        """Is a camera connected that the tool can talk to?"""
+        import usb.core
+        try:
+            self.storage = usb.core.find(idVendor=SONY, idProduct=STORAGE) is not None
+        except usb.core.USBError:
+            self.storage = False
+
+    def start(self, mode):
+        if mode not in self.MODES:
+            raise ValueError
+        with self.lock:
+            if self.busy():
+                raise Rejected('The camera is being changed right now.')
+            os.makedirs(self.backups, mode=0o700, exist_ok=True)
+            if mode == 'backup' and shutil.disk_usage(self.backups).free < 1.5e9:
+                raise Rejected('The backup needs 1.5 GB of free space on this Mac.')
+            open(self.log, 'w').close()             # so that it belongs to the user, not to the administrator
+            tool = [sys.executable, os.path.join(ROOT, 'a6000_hdmi.py'), mode, '--app', '--backups', self.backups]
+            # caffeinate: a Mac that falls asleep would cut the connection
+            command = 'SUDO_UID=%d SUDO_GID=%d PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONPATH=%s /usr/bin/caffeinate -i %s > %s 2>&1' % (
+                os.getuid(), os.getgid(), shlex.quote(os.environ.get('PYTHONPATH', '')), shlex.join(tool), shlex.quote(self.log))
+            if os.environ.get('A6K_PMCA'):          # a simulated camera needs no administrator
+                ask = ['/bin/sh', '-c', command + ' || { echo "($?)" >&2; exit 1; }']
+            else:
+                ask = ['/usr/bin/osascript', *(x for line in self.ASK for x in ('-e', line)), command, self.PROMPT]
+            # A session of its own: it must go on if this program ends in the middle of writing
+            self.process = subprocess.Popen(ask, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                            text=True, start_new_session=True)
+            self.mode, self.error = mode, ''
+
+    def state(self):
+        with self.lock:
+            busy, facts, text = self.busy(), {}, []         # busy first: once it is over, the log is complete
+            if self.mode:
+                with open(self.log, encoding='utf-8', errors='replace') as f:
+                    for line in f.read().splitlines():
+                        if line.startswith('@'):
+                            try:
+                                facts.update(json.loads(line[1:]))
+                            except ValueError:              # half a line, the rest comes with the next look
+                                pass
+                        elif line.strip():
+                            text.append(line.strip())
+            if self.mode and not busy and 'result' not in facts:
+                facts['result'] = self.guess(facts.get('step'))
+            return {'busy': busy, 'mode': self.mode and facts.get('mode', self.mode), 'storage': self.storage, 'backup': self.saved(),
+                    'text': '\n'.join(text[-6:]), **{k: facts.get(k) for k in ('step', 'done', 'total', 'result')}}
+
+    def guess(self, step):
+        """The result when the log has none, for example because the disk is full. In doubt, the camera must stay on."""
+        if self.process and self.process.returncode == 0:
+            return 'ok'
+        if self.process and not self.error:
+            self.error = self.process.stderr.read().strip() or '?'
+        if step in ('write', 'verify') or self.error.endswith('(3)'):       # HALT in a6000_hdmi.py
+            return 'halt'
+        return 'cancelled' if self.error.endswith('(-128)') else 'failed'   # osascript's number for a closed password dialog
+
+    def saved(self):
+        """Is there a complete backup? The tool checks it in detail."""
+        return os.path.isdir(self.backups) and any(
+            os.path.exists(os.path.join(self.backups, name, 'nflasha15')) and not name.endswith('-incomplete') for name in os.listdir(self.backups))
+
+
 # ---------------------------------------------------------------- session: connect, poll, save photos
 
 class Session:
@@ -377,14 +478,17 @@ class Session:
         if folder is None:
             self.folder = chosen if isinstance(chosen, str) and os.path.isdir(chosen) else os.path.expanduser('~/Pictures/A6000')
             os.makedirs(self.folder, exist_ok=True)
+        self.setup = Setup(support) if support and sys.platform == 'darwin' else None
         self.unsaved, self.files, self.message = [], [], 'Looking for the camera ...'
         self.left, self.every, self.due = 0, 0, 0       # interval shooting: photos left, seconds between, next one
 
     def state(self):
         cam = self.camera
+        out = {'connected': bool(cam), 'message': self.message, 'files': self.files, 'folder': self.folder, 'stored': self.version,
+               'setup': self.setup and self.setup.state()}
         if not cam:
-            return {'connected': False, 'message': self.message, 'files': self.files, 'folder': self.folder, 'stored': self.version}
-        return {'connected': True, 'message': self.message, 'files': self.files, 'folder': self.folder, 'stored': self.version,
+            return out
+        return {**out,
                 'settings': cam.settings(), 'battery': cam.value(BATTERY, -1),
                 'mode': MODES.get(cam.value(EXPOSURE_MODE), 'Scene'), 'recording': cam.value(RECORDING) == 1,
                 'focus': cam.value(FOCUS_STATE), 'waiting': cam.value(RAM_PHOTOS) > 0,
@@ -579,8 +683,11 @@ class Session:
 
     def loop(self):
         while True:
-            self.poll()
-            self.tick()
+            if not (self.setup and self.setup.busy()):      # leave the USB bus alone while the firmware is changed
+                self.poll()
+                self.tick()
+                if self.setup and not self.camera:
+                    self.setup.look()
             time.sleep(0.3 if self.camera else 2)
 
     def close(self):
@@ -606,6 +713,14 @@ def server(session, port):
         if sys.platform == 'darwin':
             subprocess.run(['open', '-R', path])
 
+    def setup(mode):
+        if not session.setup:
+            raise Rejected('This works on a Mac only.')
+        if mode == 'show':
+            subprocess.run(['open', session.setup.backups])
+        else:
+            session.setup.start(mode)
+
     def drop(name):
         if name not in session.luts():
             raise Rejected('This LUT is not there any more.')
@@ -613,7 +728,8 @@ def server(session, port):
 
     actions = {**{name: lambda q, call=call: session.run(*call(q)) for name, call in camera.items()},
                'interval': lambda q: session.interval(q['count'], q['every']), 'reveal': lambda q: reveal(str(q['name'])),
-               'store': lambda q: session.keep(q), 'folder': lambda q: session.move(q['path']), 'droplut': lambda q: drop(str(q['name']))}
+               'store': lambda q: session.keep(q), 'folder': lambda q: session.move(q['path']), 'droplut': lambda q: drop(str(q['name'])),
+               'setup': lambda q: setup(q['mode'])}
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def answer(self, status, body, kind='application/json'):
@@ -689,7 +805,8 @@ def server(session, port):
                     self.answer(200, session.library())
                 except OSError as e:                    # for example on a drive that was unplugged
                     self.answer(409, {'error': 'The photo folder cannot be read: %s' % e.strerror})
-            elif self.path in ('/guide/camera.png', '/guide/ports.png', '/guide/dial.png'):   # optional, not in git
+            elif self.path in ('/guide/camera.png', '/guide/ports.png', '/guide/dial.png',    # optional, not in git
+                               '/docs/before.png', '/docs/after.png'):
                 try:
                     with open(ROOT + self.path, 'rb') as f:
                         self.answer(200, f.read(), 'image/png')
@@ -746,7 +863,7 @@ def main():
         import usb.backend.libusb1 as libusb
     except ImportError:
         sys.exit('pyusb is missing, see "Setup" in README.md')
-    paths = [None, '/opt/homebrew/lib/libusb-1.0.dylib', '/usr/local/lib/libusb-1.0.dylib']
+    paths = [os.path.join(ROOT, 'lib', 'libusb-1.0.dylib'), None, '/opt/homebrew/lib/libusb-1.0.dylib', '/usr/local/lib/libusb-1.0.dylib']
     if not any(libusb.get_backend(find_library=p and (lambda _, p=p: p)) for p in paths):
         sys.exit('libusb is missing, see "Setup" in README.md')
     folder = args.folder and os.path.abspath(args.folder)

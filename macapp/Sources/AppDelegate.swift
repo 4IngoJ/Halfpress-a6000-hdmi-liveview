@@ -13,6 +13,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if model.isChangingCamera {
+            let alert = NSAlert()
+            alert.messageText = "Halfpress is working on the camera"
+            alert.informativeText = "Wait until it is finished, then quit. Leave the camera on and the USB cable connected."
+            alert.runModal()
+            return .terminateCancel
+        }
         guard model.hasUnsavedPhoto else { return finish() }
         let alert = NSAlert()
         alert.messageText = "A photo is not saved yet"

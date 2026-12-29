@@ -16,20 +16,16 @@ final class Helper {
 
     func start() async throws {
         if await answers() { return }       // already running, for example from a terminal: use it and leave it alone
-        let pythons = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"]
-        guard let python = pythons.first(where: FileManager.default.isExecutableFile),
-              let resources = Bundle.main.resourceURL else {
-            throw HelperError(text: "Python 3 is missing. Install it with: brew install python libusb")
-        }
+        guard let resources = Bundle.main.resourceURL else { throw HelperError(text: "This copy of Halfpress is damaged. Download it again.") }
         FileManager.default.createFile(atPath: Self.log.path, contents: nil)
 
         let process = Process()
         let input = Pipe()
-        process.executableURL = URL(filePath: python)
+        process.executableURL = resources.appending(path: "python/bin/python3.13")
         process.arguments = [resources.appending(path: "a6000_remote.py").path, "--no-browser",
                              "--port", String(port), "--exit-with-stdin"]
         process.environment = ProcessInfo.processInfo.environment.merging([
-            "PYTHONPATH": resources.appending(path: "lib").path, "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONPATH": resources.appending(path: "lib").path, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1",
         ]) { _, new in new }
         process.standardInput = input
         process.standardOutput = FileHandle.nullDevice
