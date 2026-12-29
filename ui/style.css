@@ -1,11 +1,12 @@
 /* Pure black, white type, light as the only ornament. Red is recording, green is what the camera confirms,
    blue is the reflection of a lens coating and marks what has keyboard focus or is safe to pick. */
+@font-face { font-family: Lexend; src: url(/ui/Lexend.ttf); font-weight: 100 900 }
 :root { --card: #0c0c0e; --lift: #ffffff14; --line: #ffffff1a; --soft: #a3a3ab; --coat: #9db8ff; --rec: #ff4238; --ok: #59d98c; --warn: #ffb454;
         --ease: cubic-bezier(.2, .9, .25, 1) }
 * { box-sizing: border-box; margin: 0; scrollbar-width: thin; scrollbar-color: #ffffff2e transparent }
 [hidden], .browser .appOnly { display: none !important }
 html { background: #000 }
-body { height: 100vh; overflow: hidden; color: #fff; background: #000; font: 500 13px/1.4 -apple-system, system-ui, sans-serif;
+body { height: 100vh; overflow: hidden; color: #fff; background: #000; font: 400 13px/1.4 Lexend, system-ui, sans-serif;
        font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; -webkit-font-smoothing: antialiased }
 ::selection { background: #9db8ff55 }
 :focus-visible { outline: 2px solid var(--coat); outline-offset: 2px }
@@ -171,7 +172,7 @@ dialog { border: 0; padding: 0; margin: 0; width: 100vw; height: 100vh; max-widt
 
 /* ---- prompter ---- */
 #prompter { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 300px; padding: 76px 32px 24px; gap: 20px 40px }
-#script { resize: none; border: 0; outline: 0; background: none; color: #fff; font: 500 30px/1.42 -apple-system, system-ui, sans-serif; letter-spacing: -.015em; padding: 12px 0 40vh; max-width: 24em; width: 100%; justify-self: center;
+#script { resize: none; border: 0; outline: 0; background: none; color: #fff; font: 400 28px/1.45 Lexend, system-ui, sans-serif; letter-spacing: -.01em; padding: 12px 0 40vh; max-width: 24em; width: 100%; justify-self: center;
           user-select: text; -webkit-user-select: text; -webkit-mask: linear-gradient(#000 80%, #0000); mask: linear-gradient(#000 80%, #0000) }
 #prompter aside { overflow: auto; display: grid; align-content: start; gap: 28px; padding: 14px 2px }
 #prompter section { display: grid; gap: 10px }

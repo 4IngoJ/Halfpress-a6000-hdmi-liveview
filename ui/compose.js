@@ -1,6 +1,6 @@
 // Grade, frame, text. One function draws both the preview and the finished picture.
 const FORMATS = [['orig', 'Original'], ['1:1', '1:1'], ['4:5', '4:5'], ['9:16', '9:16'], ['16:9', '16:9']]
-const FONTS = { Sans: ['-apple-system, system-ui, sans-serif', 700], Serif: ['"New York", ui-serif, Georgia, serif', 600], Didone: ['Didot, "Bodoni 72", serif', 400],
+const FONTS = { Lexend: ['Lexend, system-ui, sans-serif', 600], Sans: ['-apple-system, system-ui, sans-serif', 700], Serif: ['"New York", ui-serif, Georgia, serif', 600], Didone: ['Didot, "Bodoni 72", serif', 400],
   Condensed: ['"Avenir Next Condensed", "Arial Narrow", sans-serif', 700], Rounded: ['ui-rounded, "SF Pro Rounded", system-ui, sans-serif', 700], Mono: ['ui-monospace, Menlo, monospace', 500] }
 const ADJUST = [['light', 'Light', -100, 100], ['contrast', 'Contrast', -100, 100], ['colour', 'Colour', -100, 100], ['warmth', 'Warmth', -100, 100], ['vignette', 'Vignette', 0, 100], ['grain', 'Grain', 0, 100]]
 const PLAIN = { format: 'orig', fit: 'fill', frame: 'none', width: 5, paper: '#ffffff', lut: '', strength: 100, light: 0, contrast: 0, colour: 0, warmth: 0, vignette: 0, grain: 0, texts: [] }

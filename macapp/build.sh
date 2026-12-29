@@ -13,11 +13,11 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/lib" build/AppIcon.icons
 cp Info.plist "$app/Contents/"
 cp ../a6000_remote.py tablet.html "$app/Contents/Resources/"
 cp -R "$usb" "$app/Contents/Resources/lib/"
-cp -R ../ui "$app/Contents/Resources/"
+cp -R ../ui icons/*Template.svg "$app/Contents/Resources/"
 [ -d ../guide ] && cp -R ../guide "$app/Contents/Resources/"   # your own camera pictures, if any
 find "$app" -name __pycache__ -exec rm -rf {} +
 
-swift icon.swift build/icon.png
+swift icon.swift ../ui/mark.svg build/icon.png
 for s in 16 32 128 256 512; do
     sips -z $s $s build/icon.png --out build/AppIcon.iconset/icon_${s}x$s.png >/dev/null
     sips -z $((s * 2)) $((s * 2)) build/icon.png --out build/AppIcon.iconset/icon_${s}x$s@2x.png >/dev/null

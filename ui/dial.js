@@ -37,7 +37,7 @@ function Dial(canvas, turn) {
         const close = Math.max(0, 1 - Math.abs(offset) / STEP), text = labels[index]
         paint.globalAlpha = fade * (0.6 + close * 0.4) * Math.max(0, Math.min(1, (h - 88 - RADIUS * (1 - Math.cos(a))) / 8))
         paint.fillStyle = '#fff'
-        paint.font = `${close > 0.5 ? 600 : 500} ${12.5 + close * 11.5}px -apple-system, system-ui, sans-serif`
+        paint.font = `${close > 0.5 ? 500 : 400} ${12.5 + close * 11.5}px Lexend, system-ui, sans-serif`
         paint.fillText(text, 0, 44)
         if (safe.includes(text)) { paint.fillStyle = '#9db8ff'; paint.beginPath(); paint.arc(0, 64, 2.2, 0, 7); paint.fill() }
       }

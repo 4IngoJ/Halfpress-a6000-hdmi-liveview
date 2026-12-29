@@ -1,28 +1,26 @@
-// Draws the app icon: a shutter button, pressed halfway. Usage: swift icon.swift out.png
+// Draws the app icon: the Halfpress mark in white on black. Usage: swift icon.swift ../ui/mark.svg out.png
 import AppKit
 
 let size = 1024.0
 let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size), pixelsHigh: Int(size), bitsPerSample: 8, samplesPerPixel: 4,
                               hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+let context = NSGraphicsContext(bitmapImageRep: bitmap)!
+NSGraphicsContext.current = context
 
-NSColor.black.setFill()
+let mark = NSImage(contentsOf: URL(filePath: CommandLine.arguments[1]))!
+let area = NSRect(x: 182, y: 182, width: 660, height: 660)
+context.cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
+mark.draw(in: area)
+NSColor.white.set()
+area.fill(using: .sourceIn)
+context.cgContext.endTransparencyLayer()
+
 let plate = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 186, yRadius: 186)
-plate.fill()
+context.compositingOperation = .destinationOver
 NSColor(white: 1, alpha: 0.16).setStroke()
 plate.lineWidth = 4
 plate.stroke()
+NSColor.black.setFill()
+plate.fill()
 
-func circle(_ radius: Double) -> NSBezierPath {
-    NSBezierPath(ovalIn: NSRect(x: size / 2 - radius, y: size / 2 - radius, width: 2 * radius, height: 2 * radius))
-}
-NSColor.white.setStroke()
-let ring = circle(262)
-ring.lineWidth = 34
-ring.stroke()
-NSColor.white.setFill()
-let half = NSBezierPath()
-half.appendArc(withCenter: NSPoint(x: size / 2, y: size / 2), radius: 200, startAngle: 180, endAngle: 360)
-half.fill()
-
-try bitmap.representation(using: .png, properties: [:])!.write(to: URL(filePath: CommandLine.arguments[1]))
+try bitmap.representation(using: .png, properties: [:])!.write(to: URL(filePath: CommandLine.arguments[2]))

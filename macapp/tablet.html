@@ -5,13 +5,14 @@
 <meta name="theme-color" content="#000000">
 <title>Halfpress display</title>
 <style>
+  @font-face { font-family: Lexend; src: url(/Lexend.ttf); font-weight: 100 900 }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #fff }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .3s }
   .both canvas { opacity: .38 } .script canvas { opacity: 0 }
   #page { position: fixed; left: 50%; top: 50%; overflow: hidden; -webkit-mask: linear-gradient(#0000, #000 18%, #000 78%, #0000); mask: linear-gradient(#0000, #000 18%, #000 78%, #0000) }
   .picture #page { display: none }
-  #text { padding: 0 6%; white-space: pre-wrap; overflow-wrap: break-word; font: 600 1em/1.3 system-ui, sans-serif; letter-spacing: -.01em; will-change: transform }
-  #hint { position: fixed; left: 0; right: 0; bottom: 24px; margin: 0; padding: 0 24px; text-align: center; color: #a3a3ab; font: 18px system-ui, sans-serif }
+  #text { padding: 0 6%; white-space: pre-wrap; overflow-wrap: break-word; font: 500 1em/1.35 Lexend, system-ui, sans-serif; letter-spacing: -.01em; will-change: transform }
+  #hint { position: fixed; left: 0; right: 0; bottom: 24px; margin: 0; padding: 0 24px; text-align: center; color: #a3a3ab; font: 18px Lexend, system-ui, sans-serif }
   [hidden] { display: none }
 </style>
 <body class="picture">

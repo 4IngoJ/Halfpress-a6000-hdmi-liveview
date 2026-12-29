@@ -114,6 +114,8 @@ Halfpress is the same remote control as an app, with a menu bar icon, a photo ed
 macapp/build.sh && open macapp/build/Halfpress.app
 ```
 
+The menu bar icon is an outline without a camera, filled with one, and has a dot in the middle during a recording.
+
 Allow camera access when macOS asks; that is the capture card. macOS asks again after every build, unless you sign with your own certificate: `SIGN="Apple Development" macapp/build.sh`.
 
 - **Live** fills the window with the picture. Click shutter, aperture, ISO or exposure compensation and turn the dial by dragging, scrolling or with the arrow keys. Looks save all camera settings under a name. The icons on the right add a grid, crop guides, a histogram, focus peaking, zebra stripes, a mirrored view, a magnifier and a floating self-view.
@@ -155,6 +157,7 @@ node test_compose.js
 - [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) by ma1co provides the USB access and the updater shell. It is included as a submodule.
 - [fwtool.py](https://github.com/ma1co/fwtool.py) by ma1co was used to unpack the firmware.
 - [libgphoto2](https://github.com/gphoto/libgphoto2) documents Sony's USB remote protocol, which `a6000_remote.py` uses.
+- [Lexend](https://github.com/googlefonts/lexend) is the typeface of the app, under the [SIL Open Font License](ui/Lexend-OFL.txt).
 - [a6k-emulator](https://github.com/Kagander/a6k-emulator) made it possible to test everything before touching a real camera.
 
 The code in this repository is under the [MIT License](LICENSE).

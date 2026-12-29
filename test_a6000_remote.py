@@ -91,6 +91,7 @@ class FakeUsb(a.Usb):
             data = struct.pack('<HI', 0xc8, 0)
         elif op == a.ALL_PROPS:
             assert self.phase == 3
+            self.expose()
             self.props[0xd215][2] = 0x8000 + len(self.photos) if self.photos else 0
             data = struct.pack('<II', len(self.props), 0) + b''.join(self.descriptor(*p) for p in self.props.items())
         elif op in (a.GET_OBJECT_INFO, a.GET_OBJECT):
@@ -114,6 +115,16 @@ class FakeUsb(a.Usb):
             return out + b'\1' + struct.pack('<3' + fmt, 0, 1, 1)
         return out + b'\2' + struct.pack('<H%d%s' % (len(choices), fmt), len(choices), *choices)
 
+    def expose(self):
+        """Like the real camera, takes the photo a moment after the press, and none if the button is up again by then"""
+        if not self.buttons.get(a.FULL_PRESS) or self.focus_result != 2:
+            return
+        self.delay -= 1
+        if self.delay == 0:
+            self.shots += 1
+            kinds = {3: ['JPG'], 2: ['JPG'], 16: ['ARW'], 19: ['ARW', 'JPG']}[self.props[0x5004][2]]
+            self.photos += [('DSC0%04d.%s' % (self.shots, k), k.encode() * 1500000) for k in kinds]
+
     def on_set(self, code, data):
         self.log.append((code, data))
         self.props[code][2] = struct.unpack('<' + self.props[code][0], data)[0]
@@ -128,10 +139,8 @@ class FakeUsb(a.Usb):
         self.buttons[code] = down
         if code == a.HALF_PRESS:
             self.props[0xd213][2] = self.focus_result if down else 1
-        if code == a.FULL_PRESS and down and self.focus_result == 2:
-            self.shots += 1
-            kinds = {3: ['JPG'], 2: ['JPG'], 16: ['ARW'], 19: ['ARW', 'JPG']}[self.props[0x5004][2]]
-            self.photos += [('DSC0%04d.%s' % (self.shots, k), k.encode() * 1500000) for k in kinds]
+        if code == a.FULL_PRESS and down:
+            self.delay = 3
         if code == a.MOVIE:
             self.props[0xd21d][2] = int(down and self.card)
 
@@ -172,6 +181,19 @@ def test():
         s.poll()
         s.poll()
         assert sorted(os.listdir(folder)) == ['DSC00001.ARW', 'DSC00001.JPG', 'DSC00001_2.JPG']
+
+        # continuous autofocus is in focus already, or the last photo is still in the camera: the button is held all the same
+        for code, value in (0xd213, 6), (0xd215, 0x8001):
+            shots, cam.props[code][2] = cam.shots, value
+            if code == 0xd215:
+                cam.photos.append(('OLD.JPG', b'JPG'))
+            s.run('shutter')
+            assert cam.shots == shots + 1
+            while cam.photos:
+                s.poll()
+        for name in os.listdir(folder):
+            if name not in ('DSC00001.ARW', 'DSC00001.JPG', 'DSC00001_2.JPG'):
+                os.remove(os.path.join(folder, name))
 
         # no focus: message, no photo, buttons released
         cam.focus_result = 3
@@ -297,6 +319,9 @@ def test():
                 assert http('/api/add?' + bad, jpeg, Content_Type='image/jpeg')[0] == 400
             assert http('/api/add?b.jpg', b'<html>', Content_Type='image/jpeg')[0] == 400
             assert http('/api/add?b.jpg', jpeg, Content_Type='image/jpeg', Origin='http://evil.example')[0] == 403
+            s.folder = support + '/unplugged'
+            assert http('/api/library')[0] == http('/api/add?b.jpg', jpeg, Content_Type='image/jpeg')[0] == 409
+            s.folder = folder
             assert http('/api/folder', b'{"path": "relative"}', Content_Type=kind)[0] == 409
             assert http('/api/folder', json.dumps({'path': support}).encode(), Content_Type=kind)[0] == 200 and s.folder == support
             assert a.Session(None, support).folder == support                                   # remembered

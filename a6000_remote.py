@@ -21,7 +21,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SONY, PC_REMOTE = 0x054c, 0x094e                    # USB ids: Sony, A6000 in "PC Remote" mode
 JS = 'text/javascript; charset=utf-8'
 UI = {'index.html': 'text/html; charset=utf-8', 'style.css': 'text/css; charset=utf-8', 'app.js': JS, 'dial.js': JS,
-      'compose.js': JS, 'editor.js': JS}
+      'compose.js': JS, 'editor.js': JS, 'Lexend.ttf': 'font/ttf', 'mark.svg': 'image/svg+xml'}
 MEDIA = {'.jpg': 'image/jpeg', '.arw': 'image/x-sony-arw', '.mov': 'video/quicktime', '.mp4': 'video/mp4'}
 HINT = 'Set MENU > Setup > USB Connection to "PC Remote" and reconnect the USB cable.'
 
@@ -32,7 +32,7 @@ OK, BUSY, ALREADY_OPEN = 0x2001, 0x2019, 0x201e
 PHOTO = 0xffffc001                                  # the oldest photo waiting in the camera's RAM
 
 # Properties and buttons
-FOCUS_MODE, FOCUS_STATE, RAM_PHOTOS, RECORDING, BATTERY = 0x500a, 0xd213, 0xd215, 0xd21d, 0xd218
+FOCUS_STATE, RAM_PHOTOS, RECORDING, BATTERY = 0xd213, 0xd215, 0xd21d, 0xd218
 EXPOSURE_MODE = 0x500e
 HALF_PRESS, FULL_PRESS, MOVIE = 0xd2c1, 0xd2c2, 0xd2c8
 DOWN, UP = 2, 1
@@ -267,15 +267,16 @@ class Camera:
         self.press(HALF_PRESS, DOWN if on else UP)
 
     def shutter(self):
+        self.refresh()                              # what the last poll saw may belong to an earlier press
         if MODES.get(self.value(EXPOSURE_MODE), '').startswith('Movie'):    # the camera would silently ignore it
             raise Rejected('The mode dial is on Movie. Turn it to another mode to take photos.')
+        before = self.value(RAM_PHOTOS) & 0x7fff
         try:
             self.press(HALF_PRESS, DOWN)
             self.press(FULL_PRESS, DOWN)
-            if self.value(FOCUS_MODE) != 1:         # give autofocus a moment
-                self.wait(lambda: self.value(FOCUS_STATE) in (2, 3, 6) or self.value(RAM_PHOTOS), 1)
-                if self.value(FOCUS_STATE) == 3:
-                    return 'The camera found no focus and may not have taken a photo.'
+            # Hold until the camera counts the photo: letting go earlier loses it (measured: 2 of 4 on an A6000)
+            if not self.wait(lambda: self.value(RAM_PHOTOS) & 0x7fff > before, 3) and self.value(FOCUS_STATE) == 3:
+                return 'The camera found no focus and may not have taken a photo.'
         finally:                                    # never leave the button pressed
             try:
                 self.press(FULL_PRESS, UP)
@@ -530,7 +531,9 @@ class Session:
                 return os.path.basename(path)
             except FileExistsError:
                 continue
-            except OSError as e:
+            except OSError as e:                    # the disk is full: half a picture is worse than none
+                if os.path.exists(path):
+                    os.remove(path)
                 raise Rejected('%s cannot be saved: %s' % (os.path.basename(path), e.strerror))
         raise Rejected('Too many files are called %s.' % stem)
 
@@ -682,7 +685,10 @@ def server(session, port):
                 with open(os.path.join(session.support, 'luts', path[5:]), 'rb') as f:
                     self.answer(200, f.read(), 'text/plain; charset=utf-8')
             elif path == '/api/library':
-                self.answer(200, session.library())
+                try:
+                    self.answer(200, session.library())
+                except OSError as e:                    # for example on a drive that was unplugged
+                    self.answer(409, {'error': 'The photo folder cannot be read: %s' % e.strerror})
             elif self.path in ('/guide/camera.png', '/guide/ports.png', '/guide/dial.png'):   # optional, not in git
                 try:
                     with open(ROOT + self.path, 'rb') as f:

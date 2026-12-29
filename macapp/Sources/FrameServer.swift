@@ -70,6 +70,10 @@ nonisolated final class FrameServer: Sendable {
             guard let file = Bundle.main.url(forResource: "tablet", withExtension: "html"),
                   let page = try? Data(contentsOf: file) else { return reply("404 Not Found", text: "not found") }
             return reply("200 OK", type: "text/html; charset=utf-8", body: page)
+        case "/Lexend.ttf":
+            guard let file = Bundle.main.url(forResource: "Lexend", withExtension: "ttf", subdirectory: "ui"),
+                  let font = try? Data(contentsOf: file) else { return reply("404 Not Found", text: "not found") }
+            return reply("200 OK", type: "font/ttf", body: font)
         case "/prompter":
             let after = url.queryItems?.first { $0.name == "after" }?.value.flatMap(Int.init) ?? 0
             return await script(after: after)
