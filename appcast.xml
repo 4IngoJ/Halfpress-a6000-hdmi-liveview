@@ -4,16 +4,15 @@
     <channel>
         <title>Halfpress</title>
         <item>
-            <title>2.9</title>
-            <pubDate>Tue, 29 Dec 2026 20:41:19 +0100</pubDate>
-            <sparkle:version>2.9</sparkle:version>
+            <title>3.0</title>
+            <pubDate>Tue, 29 Dec 2026 20:59:07 +0100</pubDate>
+            <sparkle:version>3.0</sparkle:version>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:fullReleaseNotesLink>https://github.com/4IngoJ/Halfpress-a6000-hdmi-liveview/releases</sparkle:fullReleaseNotesLink>
-            <description sparkle:format="markdown"><![CDATA[- Home tells you how to get a clearly sharper live picture: turn the mode dial on the camera to Movie. This also helps in Zoom and Teams.
-- If you stay in a photo mode with black bars left and right, Home offers to switch the camera to 16:9.
-- On Movie, one click on AF focuses on you and locks the focus. A second click goes back to AF-C, which follows you.
-- The dial closes when you click anywhere outside the control bar.]]></description>
-            <enclosure url="https://github.com/4IngoJ/Halfpress-a6000-hdmi-liveview/releases/download/v2.9/Halfpress-2.9.dmg" length="22871170" type="application/octet-stream"/>
+            <description sparkle:format="markdown"><![CDATA[- Halfpress now focuses on the camera. The prompter and its tablet display are gone for now. If you use them, stay on 2.9.
+- Home shows your latest photos across the full width.
+- The menu bar window is smaller. The dial opens over the buttons, so the window keeps its size.]]></description>
+            <enclosure url="https://github.com/4IngoJ/Halfpress-a6000-hdmi-liveview/releases/download/v3.0/Halfpress-3.0.dmg" length="22655834" type="application/octet-stream"/>
         </item>
     </channel>
 </rss>
