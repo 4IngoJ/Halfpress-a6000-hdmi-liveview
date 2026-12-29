@@ -31,6 +31,10 @@ with tempfile.TemporaryDirectory(prefix="a6000 it's ") as folder:          # the
     result = run('backup', 'model')
     assert result[0] == 'model' and 'ILCE-7' in result[2]['text'], result
     assert run('backup', 'none')[0] == 'failed' and not setup.state()['backup']
+    result = run('backup', 'denied')
+    assert result[0] == 'access' and 'Traceback' not in result[2]['text'], result
+    result = run('backup', 'timeout')
+    assert result[0] == 'timeout' and result[2]['step'] == 'confirm', result
     assert run('backup', 'part')[0] == 'failed' and not setup.state()['backup']     # incomplete ones do not count
     time.sleep(1)       # the name of a backup is its time in seconds, and the incomplete one is still there
     result = run('backup')

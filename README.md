@@ -48,7 +48,7 @@ You need a Sony A6000, an HDMI capture card, a micro HDMI and a micro USB cable,
 **Changing the firmware can break the camera for good.** If it no longer starts, Halfpress may not be able to put the backup back, and the only way out may be soldering. You do this at your own risk.
 
 - **Only the ILCE-6000 with firmware 3.21.** Halfpress stops on any other model or version, such as the A5000, A5100 or A6300.
-- **Tested on one real camera, in the terminal.** The button in the app runs the same tool, but so far only on a simulated camera.
+- **Tested on one real camera.** Backup, change and restore all ran from the app on it, with version 2.7.
 - **A full backup comes first.** It can bring the original back, as long as the camera still starts and connects by USB.
 - **You may not need it.** If your A6000 already starts live, leave the firmware alone. The app works without the change.
 - **There is a way without writing to the camera's flash.** [SuperOpenMemories](https://github.com/RegenJacob/SuperOpenMemories) solves the same problem with an app on the camera.

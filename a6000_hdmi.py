@@ -39,6 +39,8 @@ SECTOR = 0x22b720c // 512
 START, END = SECTOR * 512, SECTOR * 512 + 512
 TMP = '/tmp_updater/a6k_sector'                                 # RAM, the only writable place in updater mode
 MARK = 'A6K_END'
+CONFIRM = 180                                                   # seconds to press OK on the camera
+NO_ACCESS = -99                                                 # libusb's "other error": macOS refuses the removable volume
 HALT = 3                                                        # exit status: the camera may be damaged and must stay on
 
 # partition: size in MB from Sony's mount.conf (small and irreplaceable data first)
@@ -333,9 +335,19 @@ def connect(action):
         from pmca.platform.backend.usb import UsbPlatformBackend
     except ImportError as e:
         sys.exit('%s. See "Setup" in docs/terminal.md (git submodule update --init)' % e)
-    result = []
+    result, waited, switched = [], [], []
+
+    def patient(*args):
+        """Sony-PMCA-RE gives you 30 seconds to press OK on the camera. That is too short to notice the question."""
+        if args != (60,):           # another loop of that module
+            return range(*args)
+        waited.append(True)
+        tell(step='confirm')
+        return range(CONFIRM * 2)   # it looks twice a second
+    pmca_usb.range = patient
 
     def complete(device):
+        switched.append(True)
         backend = UsbPlatformBackend(device)
         backend.start()
         try:
@@ -354,9 +366,15 @@ def connect(action):
             say('The camera no longer responds (%s). Switch it off; if it does not react, remove the battery.' % e)
     try:
         pmca_usb.updaterShellCommand(driverName='socket' if EMULATOR else 'libusb', complete=complete)
-    except Exception:
-        if not result:              # the work is done, only saying goodbye to the camera failed
+    except Exception as e:
+        if not result:              # otherwise the work is done, only saying goodbye to the camera failed
+            if sys.platform == 'darwin' and not switched and getattr(e.__context__, 'backend_error_code', None) == NO_ACCESS:
+                tell(result='access')
+                say('macOS did not give access to the camera. Nothing written.')
+                return False
             raise
+    if waited and not switched:
+        tell(result='timeout')
     return result == [True]
 
 

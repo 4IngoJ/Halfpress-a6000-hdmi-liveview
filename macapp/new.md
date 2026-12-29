@@ -1,2 +1,4 @@
-- The introduction and the camera setup say more clearly what Halfpress is for: your A6000 starts with the live picture, not with an old photo.
-- Settings tell you where the name comes from.
+- **Fix my camera** works on a real camera. In earlier versions, macOS could keep Halfpress from reaching it. Now macOS asks whether Halfpress may use a removable volume: that is your camera.
+- Halfpress tells you when to press OK on the camera and waits three minutes for it, not 30 seconds.
+- If the access or the OK is missing, Halfpress says what to do.
+- The checklist no longer shows old ticks with a grey button when you open it again.

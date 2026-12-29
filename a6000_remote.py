@@ -412,9 +412,11 @@ class Setup:
                 raise Rejected('The backup needs 1.5 GB of free space on this Mac.')
             open(self.log, 'w').close()             # so that it belongs to the user, not to the administrator
             tool = [sys.executable, os.path.join(ROOT, 'a6000_hdmi.py'), mode, '--app', '--backups', self.backups]
-            # caffeinate: a Mac that falls asleep would cut the connection
-            command = 'SUDO_UID=%d SUDO_GID=%d PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONPATH=%s /usr/bin/caffeinate -i %s > %s 2>&1' % (
-                os.getuid(), os.getgid(), shlex.quote(os.environ.get('PYTHONPATH', '')), shlex.join(tool), shlex.quote(self.log))
+            # caffeinate: a Mac that falls asleep would cut the connection. launchctl asuser: in Mass Storage mode the camera is a
+            # removable volume to macOS, and only inside the user's login session can it ask whether Halfpress may use it.
+            command = ('SUDO_UID=%d SUDO_GID=%d PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONPATH=%s '
+                       '/usr/bin/caffeinate -i /bin/launchctl asuser %d %s > %s 2>&1') % (
+                os.getuid(), os.getgid(), shlex.quote(os.environ.get('PYTHONPATH', '')), os.getuid(), shlex.join(tool), shlex.quote(self.log))
             if os.environ.get('A6K_PMCA'):          # a simulated camera needs no administrator
                 ask = ['/bin/sh', '-c', command + ' || { echo "($?)" >&2; exit 1; }']
             else:

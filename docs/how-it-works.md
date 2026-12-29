@@ -34,6 +34,31 @@ Repacking is not needed here. Both bytes are stored as literals in the compresse
 - The camera's cache is dropped before each read, so the comparison uses the data in flash.
 - During `backup`, every command that could change the camera is blocked in the code. Entering updater mode itself sets a flag on the camera, which the updater removes again.
 
+## Getting at the camera on macOS
+
+Found on 29 December 2026 with a real A6000 and macOS 27.3.1. The simulated camera shows none of this, because it uses no USB.
+
+In Mass Storage mode, macOS treats the camera as a removable volume and guards it like one, even against an administrator and with no memory card in the camera. libusb then fails in `libusb_claim_interface` with "Other error" (-99) and logs `IOCreatePlugInInterfaceForService: out of resources`. It depends on how the tool was started:
+
+| Started with | Access |
+| --- | --- |
+| `sudo` in a terminal that may use removable volumes | yes |
+| `osascript`, "with administrator privileges" | no, and macOS does not ask |
+| the same, then `sudo` inside it | no |
+| the same, then `launchctl asuser <user id>` inside it | yes, macOS asks once in the name of Halfpress |
+
+`osascript` starts the tool outside your login session. The system log (`log show`, process `tccd`) shows that macOS denies the request there without asking. `launchctl asuser` puts the tool back into the session, still as administrator, and passes its exit status on. That is why `a6000_remote.py` uses it. The log also shows that macOS counts the Python inside the app as Halfpress, so the text in the dialog is `NSRemovableVolumesUsageDescription` from `Info.plist`.
+
+What does not help:
+
+- **Splitting the work**, with an administrator only to free the camera. After our USB tests as administrator, programs without those rights no longer found the camera until it was switched off and on.
+- **MTP instead of Mass Storage.** In updater mode, Sony-PMCA-RE expects the camera as a mass storage device in any case.
+- **A newer libusb.** 1.0.29 gets access as soon as the start is right.
+
+The camera asks for an OK before it enters updater mode. Sony-PMCA-RE waits 30 seconds for that. In our test it took 31 and 47 seconds, so `a6000_hdmi.py` waits three minutes.
+
+On our camera, the bootloader parts `boot2` to `boot4` come back empty. The backup is complete without them, and restore does not need them.
+
 ## Testing in the emulator
 
 [a6k-emulator](https://github.com/Kagander/a6k-emulator) runs the real camera firmware and includes a virtual USB cable for Sony-PMCA-RE. Patch, restart with HDMI and restore were tested there first.

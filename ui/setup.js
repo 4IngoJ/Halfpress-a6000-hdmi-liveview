@@ -33,11 +33,14 @@ const STEPS = {
   },
   failed: {},
 }
-const WORK = { undefined: ['Confirm with your Mac password', 'Then look at the camera: if it asks, press OK there.'], look: ['Checking the firmware'], backup: ['Backing up the camera'],
+const WORK = { undefined: ['Confirm with your Mac password', 'If macOS asks whether Halfpress may use a removable volume, allow it: that is your camera.'],
+  confirm: ['Now press OK on the camera', 'Its screen asks whether to start the update. That is Halfpress: nothing gets updated, the camera only has to switch to this mode. It waits three minutes.'], look: ['Checking the firmware'], backup: ['Backing up the camera'],
   read: ['Comparing with the backup'], write: ['Writing. Do not touch the camera.'], verify: ['Checking what was written. Do not touch the camera.'] }
 const again = 'Try again', close = 'Close'
 const RESULTS = {
   cancelled: ['No password, nothing changed', 'Halfpress needs it because macOS does not release the camera otherwise. It goes to macOS only.', again],
+  access: ['macOS did not give access to the camera', 'Open System Settings, Privacy & Security, Files & Folders, and switch on Removable Volumes for Halfpress. Then switch the camera off and on and try again. Nothing was written.', again],
+  timeout: ['The camera is still waiting for your OK', 'Switch it off and on. Then try again, and press OK on the camera when it asks. Nothing was written.', again],
   patched: ['This camera already shows the live picture', 'It has the change already. There is nothing to do.', close, () => finish()],
   model: ['This camera is not supported', 'The change only fits the ILCE-6000 with firmware 3.21. Nothing was written.', close],
   unknown: ['This firmware is not the original 3.21', 'Something else was changed in this camera, so Halfpress does not touch it. Nothing was written.', close],
@@ -117,7 +120,8 @@ function showSetup() {
       return row
     }))
   }
-  for (const box of $('setupList').querySelectorAll('[data-id=storage]')) box.checked = run.storage
+  // The list stays when the same step opens again, but its ticks start over
+  for (const box of $('setupList').querySelectorAll('[data-id]')) box.checked = box.dataset.id === 'storage' ? run.storage : wizard.ticks.has(box.dataset.id)
   const ready = wizard.step === 'done' || list.every(([id]) => id === 'storage' ? run.storage : wizard.ticks.has(id))
   $('setupGo').hidden = working || !now.go; write('setupGo', now.go || ''); $('setupGo').disabled = !ready; $('setupGo').onclick = now.then || null
   $('setupOther').hidden = working || !now.other; write('setupOther', now.other || ''); $('setupOther').onclick = now.leave || null

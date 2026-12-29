@@ -1,7 +1,7 @@
 """A simulated A6000 for a6000_hdmi.py, without Sony's firmware: A6K_PMCA=testcam. The "flash" is the file $TESTCAM.
 
-$TESTCAM_FAULT: "model", "bad1" (one write stores garbage), "bad2" (every write does), "none" (no camera connected), "part" (one partition
-cannot be read)
+$TESTCAM_FAULT: "model", "bad1" (one write stores garbage), "bad2" (every write does), "none" (no camera connected), "denied" (macOS
+refuses the USB access), "timeout" (nobody presses OK on the camera), "part" (one partition cannot be read)
 $TESTCAM_SLOW: seconds per 100 MB, to watch the app's progress
 """
 import hashlib
@@ -86,6 +86,16 @@ class Properties:
 def updater(driverName, complete):
     if fault == 'none':
         return print('No devices found. Ensure your camera is connected.')
+    if fault == 'denied':           # as pyusb and Sony-PMCA-RE report it
+        try:
+            error = OSError('Other error')
+            error.backend_error_code = -99
+            raise error
+        except OSError:
+            raise Exception()
+    sys.modules['pmca.commands.usb'].range(60)
+    if fault == 'timeout':
+        return print('Operation timed out.')
     time.sleep(slow / 5)
     complete(None)
 

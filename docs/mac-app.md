@@ -7,7 +7,7 @@ Halfpress needs a Mac with Apple silicon and macOS 15 or newer. Python and libus
 1. Open `Halfpress-<version>.dmg` from the [releases](https://github.com/4IngoJ/Halfpress-a6000-hdmi-liveview/releases) and drag Halfpress into Applications.
 2. On the first start, the app asks whether the camera starts with an old photo. **Fix my camera** begins the patch.
 3. Tick off the list: firmware 3.21, battery full, HDMI unplugged, USB Connection on Mass Storage.
-4. The app backs up the camera. macOS asks for your password, because it does not release the camera otherwise.
+4. The app backs up the camera. Press OK on the camera when it asks; the app waits three minutes for that. macOS asks for your password, because it does not release the camera otherwise. It also asks whether Halfpress may use a removable volume; that is your camera, so allow it.
 5. Click **Change the camera** and leave the camera alone until the app says it is done. Then follow the last list, which ends with both cables plugged in.
 
 The [risks](../README.md#before-you-change-your-camera) are the same as in the terminal, and the app runs the same `a6000_hdmi.py`. If your camera already has the patch, the app recognizes it and writes nothing. Backups are kept in `~/Library/Application Support/Halfpress/backup`. Under **Settings**, **Bring the original back** restores the camera from there.
