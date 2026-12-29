@@ -2,9 +2,9 @@
 const wizard = { step: 'ask', goal: 'patch', ticks: new Set(), started: false }
 const STEPS = {
   ask: {
-    title: 'Does HDMI show old photos instead of the live picture?',
-    text: 'The A6000 opens playback as soon as you plug in HDMI. Halfpress can change that once, inside the camera. After that, the live picture stays on, with the cable plugged in for good.',
-    note: 'If you have not tried it yet: connect the capture card and look at the picture in Live.',
+    title: 'Does your A6000 start with an old photo?',
+    text: 'With HDMI plugged in, it opens playback, and only a half press of the shutter button brings the live picture. Halfpress can change that once, inside the camera. After that it starts live, and the cable can stay in.',
+    note: 'Not sure? Connect the capture card, switch the camera on and look at the picture in Live.',
     go: 'Fix my camera', then: () => step('prepare'), other: 'My camera is fine', leave: () => finish(),
   },
   prepare: {
@@ -25,7 +25,7 @@ const STEPS = {
   patch: { title: 'Changing the camera', text: 'Halfpress compares the whole firmware with your backup, writes, and reads everything back.' },
   restore: { title: 'Bringing the original back', text: 'Halfpress compares the whole firmware with your backup, writes, and reads everything back.' },
   done: {
-    title: 'Done. The live picture stays on now.', go: 'Connect the camera', then: () => finish(),
+    title: 'Done. Your A6000 starts live now.', go: 'Connect the camera', then: () => finish(),
     list: [['1', 'Restart the camera', 'Unplug USB, switch it off and take the battery out for 10 seconds. Start it once without HDMI.'],
       ['2', 'USB Connection: PC Remote', 'Under MENU, Setup. That is how Halfpress controls the camera.'],
       ['3', 'HDMI Info. Display: Off', 'Also under MENU, Setup. It keeps the camera’s symbols out of the picture.'],

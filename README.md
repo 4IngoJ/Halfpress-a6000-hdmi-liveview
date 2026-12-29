@@ -1,6 +1,6 @@
 # Halfpress for the Sony A6000
 
-Use a Sony A6000 as a webcam with the HDMI cable always plugged in, and control it from your Mac.
+Use a Sony A6000 as a webcam on your Mac. It starts with the live picture instead of an old photo, and you control it from the Mac.
 
 ![Halfpress showing the live picture of a man at his desk, with the aperture dial open](docs/halfpress.jpg)
 
@@ -8,9 +8,15 @@ Use a Sony A6000 as a webcam with the HDMI cable always plugged in, and control 
 
 Free to use. If you want to, you can [buy me a coffee](https://buymeacoffee.com/ingoj).
 
+## Why it exists
+
+My Sony A6000 is my webcam, connected by HDMI and a capture card. Every time I switched it on, it opened playback first, and I had to press the shutter button halfway to get the live picture. When I forgot that before a meeting, everyone looked at some old photo I had taken.
+
+So I changed the camera to start with the live picture, and then built Halfpress around it to control the rest from the Mac. The name comes from that half press. The A6000 is still an excellent camera, and this is for everyone who wants to keep using theirs.
+
 ## What the patch does
 
-With original firmware, the A6000 opens **playback** when it detects an HDMI device. A capture card then shows your last photo or the message "No memory card" instead of the live picture. This patch changes two bytes in the firmware so the camera stays in **live view**. The playback button and the menu keep working.
+With original firmware, the A6000 opens **playback** when it detects an HDMI device. A capture card then shows your last photo or the message "No memory card" until you press the shutter button halfway. This patch changes two bytes in the firmware so the camera stays in **live view**. The playback button and the menu keep working.
 
 | Original | Patched |
 | --- | --- |
@@ -124,7 +130,7 @@ You can take photos (button or space bar), hold the focus, record movies, and ch
 Halfpress is the same remote control as an app, with a menu bar icon, a photo editor and a teleprompter. It needs a Mac with Apple silicon and macOS 15 or newer. Python and libusb are inside, so there is nothing else to install.
 
 1. Open `Halfpress-<version>.dmg` from the [releases](https://github.com/4IngoJ/a6000-hdmi-liveview/releases) and drag Halfpress into Applications.
-2. On the first start, the app asks whether HDMI shows old photos. **Fix my camera** begins the patch.
+2. On the first start, the app asks whether the camera starts with an old photo. **Fix my camera** begins the patch.
 3. Tick off the list: firmware 3.21, battery full, HDMI unplugged, USB Connection on Mass Storage.
 4. The app backs up the camera. macOS asks for your password, because it does not release the camera otherwise.
 5. Click **Change the camera** and leave the camera alone until the app says it is done. Then follow the last list, which ends with both cables plugged in.
